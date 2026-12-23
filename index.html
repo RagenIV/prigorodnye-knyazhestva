@@ -348,6 +348,9 @@ button{touch-action:manipulation}
 .rivalDispatches .hint{font-size:13px}
 .relayReport,.relayForecast{margin:10px 0;padding:11px 12px;background:#e6eee1;border-radius:7px;font-size:14px}
 .relayReport summary{cursor:pointer;color:#164d40;font-weight:700}
+.relayNote{margin-top:7px;border-left:3px solid #417a59;padding:4px 8px;color:#194e3b;background:#e6eee1;font-size:13px}
+.relayForecast .relayNote{padding-bottom:0}
+.relayForecast.risk,.relayNote.risk{background:#f9e5d9;color:#862f20;border-color:#a22e1e}
 .relayStop{position:relative;margin:11px 0 8px 7px;padding-left:14px;border-left:2px solid #6e897d;font-size:14px}
 .relayStop:before{content:"";position:absolute;left:-6px;top:4px;width:10px;height:10px;border-radius:50%;background:#195943}
 .relayStop.miss:before{background:#a22e1e}
@@ -2029,12 +2032,8 @@ function feederDelay(s,job){
 }
 // Resolve after the auctions. Reserve both services of any player-facing
 // itinerary, even if the human chose not to answer the telegram.
-function settleRivalWaits(s,answers){
-  if(s.mode!==1||s.lastMonth.rivalWaits)return;
-  const used=new Set(),pairs=new Set(),requests=[];
-  for(const item of [s.connection,s.waitLetter]){
-    if(item)for(const ride of item.job[0])used.add(serviceKey(ride));
-  }
+function collectRivalRequests(s,used,pairs){
+  const requests=[];
   for(const {job,first,last,spare} of feederTrips){
     const from=s.owner[first],to=s.owner[last];
     if(from===to||from===s.player||to===s.player)continue;
@@ -2047,14 +2046,20 @@ function settleRivalWaits(s,answers){
     const policy=waitPolicy(s,to,from);
     requests.push({job,last,from,to,delay,need,policy});
   }
-  settleRelays(s,requests,used,pairs,answers);
+  return requests;
+}
+function settleRivalWaits(s,answers){
+  if(s.mode!==1||s.lastMonth.rivalWaits)return;
+  const requests=settleRelays(s,null,dispatchServices(s),new Set(),answers);
+  if(!requests)return;
   s.lastMonth.rivalWaits=requests.map(r=>{
-    const answer=rememberWait(s,r,r.to,r.need<=r.policy.limit);
+    const answer=rememberWait(s,r,r.to,r.accept);
     const {legs:[a],via,walk}=itinerary(r.job);
     record(s,via+' · «'+houses[r.from].short+'» попросила подождать '+r.need+' мин. «'+houses[r.to].short+
       (answer.accept?'» задержала':'» отправила по графику')+' № '+answer.number+
+      (r.block?'. Не согласована пересадка «'+r.block.via+'»':'')+
       '. Отношение просителя '+scoreText(answer.trust)+' → '+scoreText(answer.after)+'.');
-    return {...answer,to:r.to,policy:r.policy,delay:r.delay,feeder:a.number,via,walk};
+    return {...answer,...relayDecision(r),to:r.to,policy:r.policy,delay:r.delay,feeder:a.number,via,walk};
   });
 }
 function incomingWait(s){
@@ -2090,6 +2095,7 @@ function issueWaitLetter(s){
 function answerWaitLetter(s,accept){
   const a=incomingWait(s);
   if(!a||s.event!==null||typeof accept!=='boolean'||(accept&&s.cash<a.cost))return false;
+  if(accept)s.waitLetter.pledges=relayPledges(previewRelays(s,{...a,to:s.player},true).path);
   const answer=rememberWait(s,a,s.player,accept);
   const {from,trust,need,station,after,number}=answer;
   const cost=accept?a.cost:0;
@@ -2110,7 +2116,7 @@ function departureStatus(s,owner=s.owner){
   const own=id===s.player,reply=c.replies?.[id];
   const {trust,memory,limit}=waitPolicy(s,id,s.player);
   const held=need&&(own||reply?.yes)?need:0;
-  const canAsk=!!need&&!own&&!reply?.yes&&(!reply||limit>reply.limit);
+  const canAsk=!!need&&!own&&!reply?.yes&&!reply?.awaiting&&(!reply||limit>reply.limit);
   return {k,id,own,reply,trust,memory,limit,canAsk,need,held,ok:need===held,
     delay:c.delay,first:a.number,last:b.number,station:stationName(b.from),
     arrival:a.end+c.delay,ready,scheduled:b.start,departure:b.start+held,finish:b.end+held};
@@ -2119,10 +2125,14 @@ function requestDeparture(s){
   if(s.end||s.event!==null||!s.connection?.accepted)return false;
   const d=departureStatus(s,connectionStatus(s,s.connection,livePlans(s)).owner);
   if(!d?.canAsk)return false;
-  const yes=d.limit>=d.need;
-  (s.connection.replies??={})[d.id]={yes,limit:d.limit,trust:d.trust,memory:d.memory};
+  const {first,path,question}=previewRelays(s,orderRequest(s,{...d,reply:null}));
+  const yes=!!first.held&&!question;
+  const pledges=relayPledges(path);
+  (s.connection.replies??={})[d.id]={yes,limit:d.limit,trust:d.trust,memory:d.memory,pledges,...relayDecision(first)};
   record(s,'Станция «'+d.station+'» · '+houses[d.id].name+
-    (yes?' согласилась задержать № '+d.last+' на '+d.need+' мин.':
+    (question?' ждёт вашего ответа по поезду № '+question.step.number+'.':
+    yes?' согласилась задержать № '+d.last+' на '+d.need+' мин.':
+    first.block?' отказалась ждать. Под угрозой пересадка «'+first.block.via+'» на № '+first.block.number+'.':
     ' отказалась задержать № '+d.last+'. Нужно '+d.need+' мин, предел — '+d.limit+' мин.'));
   return true;
 }
@@ -2241,7 +2251,8 @@ function settleConnection(s){
   }else if(timing&&!timing.ok){
     result.reason='№ '+timing.first+' опоздала на '+timing.delay+' мин. До последней электрички № '+
       timing.last+' не хватило '+timing.need+' мин. «'+houses[timing.id].short+'» '+
-      (timing.reply?'отказалась ждать.':'не получила просьбу подождать.');
+      (timing.reply?'отказалась ждать.':'не получила просьбу подождать.')+
+      (timing.reply?.block?' Не согласовано ожидание на станции «'+timing.reply.block.via+'».':'');
     record(s,'Срыв пересадки · '+via+'. '+result.reason);
   }else if(!c.done){
     c.partners=partners;c.done=result.done=1;
@@ -2311,112 +2322,161 @@ function relayIncident(s,used,pairs){
   const delay=Math.min(45,Math.max(4,a.spare+b.spare+1+Math.floor(random(draw)*5)));
   return {job:a.job,from,to,delay,need:delay-a.spare,last:a.last};
 }
-function settleRelays(s,requests,used,pairs,answers,scenario=null){
-  const chains=[],effects=[];
-  let question=null;
-  // All limits are read before applying any dispatcher's reputation change.
-  function decideWait(r){
-    const {from,to,job,delay,need}=r;
-    const human=to===s.player,cost=human&&need>10?1:0;
-    const policy=waitPolicy(s,to,from);
-    const impact=waitImpact(s,from,to);
-    let yes=need<=policy.limit;
-    if(human){
-      const key=job[0].map(serviceKey).join('>')+':'+need;
-      if(!answers){
-        return {...relayStep(job,from,to,delay,need,0),unanswered:true};
-      }
+// Build one feasible path without touching the game, funds or reservations.
+// The outward pass checks local limits. Confirmations travel back from the
+// last dispatcher, so nobody has to move a train to discover the answer.
+function planRelays(s,root,used,pairs,answers,committed=false,pledges={}){
+  const trains=new Set(used),contacts=new Set(pairs),companies=new Set([root.from]);
+  const path=[];
+  let r=root,question,cash=s.cash;
+  while(r){
+    const {job,from,to,need,delay}=r;
+    const fixed=committed&&r===root,human=to===s.player;
+    const key=job[0].map(serviceKey).join('>')+':'+need+':'+from+':'+to;
+    const step=relayStep(job,from,to,delay,need,0);
+    const entry={r,step,key,fixed};
+    path.push(entry);
+    if(need<=0)break;
+    const cost=human&&!fixed&&need>10?1:0;
+    if(!fixed&&human){
+      if(!answers){step.unanswered=true;break}
       if(typeof answers[key]!=='boolean'){
-        question={key,cost,...impact};
-        yes=false;
-      }else yes=answers[key]&&s.cash>=cost;
+        step.pending=true;
+        if(question)break;
+        question={key,cost,cash,step,...waitImpact(s,from,to),steps:path.map(e=>e.step)};
+      }else if(!answers[key]||cash<cost)break;
+      cash-=cost;
+    }else if(!fixed){
+      step.policy=r.policy||pledges[key]||waitPolicy(s,to,from);
+      if(need>step.policy.limit)break;
     }
-    const step=relayStep(job,from,to,delay,need,yes?need:0);
-    if(question){
-      step.pending=true;
-      question.step=step;
-      question.cash=s.cash;
-    }else{
-      step.policy=human?null:policy;
-      step.cost=yes?cost:0;
-      s.cash-=step.cost;
-      effects.push({step,r,yes});
-    }
-    return step;
-  }
-  function nextLinkForTrain(ride,operator,delay,companies){
+    step.held=need;step.departure+=need;step.cost=cost;
+    for(const ride of job[0])trains.add(serviceKey(ride));
+    contacts.add(from+':'+to);companies.add(to);
     let best,rank=-Infinity;
-    for(const link of relayOptions(ride)){
-      const to=s.owner[link.last];
-      if(to==null||used.has(link.out)||to===operator||pairs.has(operator+':'+to))continue;
-      const value=(delay>link.spare?100:0)+(companies.has(to)?0:46)-link.spare;
+    for(const link of relayOptions(job[0][1])){
+      const next=s.owner[link.last];
+      if(next==null||trains.has(link.out)||next===to||contacts.has(to+':'+next))continue;
+      const value=(need>link.spare?100:0)+(companies.has(next)?0:46)-link.spare;
       if(value>rank){best=link;rank=value}
     }
-    return best;
+    r=best&&{job:best.job,from:to,to:s.owner[best.last],delay:need,need:need-best.spare,last:best.last};
   }
-  function follow(ride,operator,delay,steps){
-    const companies=new Set(steps.flatMap(t=>[t.from,t.to]));
-    while(delay>0&&!question){
-      const best=nextLinkForTrain(ride,operator,delay,companies);
-      if(!best)break;
-      const {job,last,spare,out}=best,to=s.owner[last],need=delay-spare;
-      if(need<=0){
-        steps.push(relayStep(job,operator,to,delay,need,0));
+  for(let i=path.length-2;i>=0;i--){
+    const {step,fixed}=path[i],next=path[i+1].step;
+    if(next.need<=0)continue;
+    const {via,number,need,to,from}=next;
+    const check={via,number,need,to,from};
+    if(next.pending||next.awaiting)step.awaiting=next.pending?check:next.awaiting;
+    else if(next.held)step.agreed=check;
+    else{
+      step.block=next.block||{...check,limit:next.policy?.limit??null,unanswered:!!next.unanswered};
+      if(!fixed&&step.to!==s.player){
+        step.held=0;step.departure=step.scheduled;
+      }
+    }
+  }
+  if(question){
+    question.next=path[question.steps.length]?.step;
+    question.step.held=0;question.step.departure=question.step.scheduled;
+  }
+  return {path,first:path[0].step,question};
+}
+function dispatchServices(s){
+  return new Set([s.connection,s.waitLetter].flatMap(item=>item?item.job[0].map(serviceKey):[]));
+}
+function orderRequest(s,d){
+  const {trust,memory,limit}=d.reply||d;
+  return {job:s.connection.job,from:s.player,to:d.id,delay:d.delay,need:d.need,last:d.k,policy:{trust,memory,limit}};
+}
+function previewRelays(s,root,committed=false){
+  const owner={...s.owner};
+  for(const p of livePlans(s))owner[p.k]=p.id;
+  return planRelays({...s,owner},root,dispatchServices(s),new Set(),{},committed);
+}
+function relayDecision(step){
+  const {agreed,block,awaiting}=step;
+  return {agreed:agreed||null,block:block||null,awaiting:awaiting||null};
+}
+// An offer belongs to these two operators, trains, service days and minutes.
+// An auction can replace a dispatcher before the month closes.
+function relayPledges(path){
+  return Object.fromEntries(path.slice(1).filter(e=>e.step.policy).map(e=>[e.key,e.step.policy]));
+}
+function settleRelays(s,requests,used,pairs,answers,scenario=null){
+  const chains=[],effects=[];
+  let question=null,cash=s.cash;
+  // Root decisions on orders, letters and rival requests have their own
+  // accounting. Only apply downstream effects once all answers are in.
+  function resolve(root,kind,committed=false,pledges){
+    const {path,first,question:q}=planRelays({...s,cash},root,used,pairs,answers,committed,pledges);
+    if(q){question=q;return}
+    const steps=[];
+    for(const {r,step} of path){
+      steps.push(step);
+      if(step.need<=0)break;
+      for(const ride of r.job[0])used.add(serviceKey(ride));
+      pairs.add(r.from+':'+r.to);
+      if(step!==first||kind==='incident'){
+        cash-=step.cost||0;
+        if(!step.unanswered)effects.push({r,step});
+      }
+      if(!step.held){
+        // A veto is a real reply even when it prevents the upstream hold.
+        // Other tentative agreements never became orders.
+        if(step.block){
+          const veto=path.at(-1);
+          pairs.add(veto.r.from+':'+veto.r.to);
+          used.add(serviceKey(veto.r.job[0][1]));
+          if(!veto.step.unanswered)effects.push({r:veto.r,step:step.block});
+        }
         break;
       }
-      used.add(out);pairs.add(operator+':'+to);
-      const step=decideWait({job,from:operator,to,delay,need,last});
-      steps.push(step);
-      ride=job[0][1];operator=to;companies.add(to);delay=step.held;
     }
-    if(steps.length>1||question){
-      chains.push(steps);
-      if(question){
-        question.steps=steps;
-        const held=question.step.need;
-        const link=nextLinkForTrain(ride,operator,held,companies);
-        if(link)question.next=relayStep(link.job,operator,s.owner[link.last],held,held-link.spare,0);
-      }
-    }
+    if(kind==='rival')Object.assign(root,relayDecision(first),{accept:!!first.held});
+    if(kind==='order'&&!committed)Object.assign(d.reply,relayDecision(first),{yes:!!first.held});
+    if(steps.length>1||kind==='incident'||first.block)chains.push(steps);
   }
-  function continueWait(job,from,to,delay,need){
-    if(!question&&need>0)follow(job[0][1],to,need,[relayStep(job,from,to,delay,need,need)]);
+  const d=departureStatus(s);
+  if(d?.held||d?.reply?.awaiting){
+    resolve(orderRequest(s,d),'order',d.own||!d.reply.pledges,d.reply?.pledges);
   }
   const letter=s.waitLetter;
-  if(letter?.answer?.accept)continueWait(letter.job,letter.from,s.player,letter.delay,letter.need);
-  const d=departureStatus(s);
-  if(d?.held)continueWait(s.connection.job,s.player,d.id,d.delay,d.need);
-  for(const r of requests)if(r.need<=r.policy.limit)continueWait(r.job,r.from,r.to,r.delay,r.need);
-  const incident=scenario||(!question&&!chains.length&&relayIncident(s,used,pairs));
+  if(!question&&letter?.answer?.accept)resolve({...letter,to:s.player},'letter',true,letter.pledges);
+  if(!question&&!requests)requests=collectRivalRequests(s,used,pairs);
+  if(!question)for(const r of requests){
+    resolve(r,'rival');
+    if(question)break;
+  }
+  const incident=!question&&(scenario||(!chains.length&&relayIncident(s,used,pairs)));
   if(incident){
-    const {job,from,to}=incident;
-    s.lastIncident={turn:s.turn,out:serviceKey(job[0][1])};
-    for(const ride of job[0])used.add(serviceKey(ride));
-    pairs.add(from+':'+to);
-    const first=decideWait(incident);
-    if(first.held||question)follow(job[0][1],to,first.held,[first]);
-    else chains.push([first]);
+    resolve(incident,'incident');
+    if(!question)s.lastIncident={turn:s.turn,out:serviceKey(incident.job[0][1])};
   }
   if(question){
     s.lastMonth.relayQuestion=question;
     return;
   }
-  for(const {step,r,yes} of effects){
+  s.cash=cash;
+  for(const {step,r} of effects){
+    const yes=!!step.held;
     const answer=rememberWait(s,r,r.to,yes);
     step.trust=answer.trust;step.after=answer.after;
-    record(s,step.via+' · '+houses[r.from].short+' → '+houses[r.to].short+' · № '+step.number+
-      (yes?' задержан на '+r.need+' мин.':' ушёл по графику. Отказ в ожидании.'));
+    record(s,(step.via||answer.station)+' · '+houses[r.from].short+' → '+houses[r.to].short+' · № '+step.number+
+      (yes?' задержан на '+r.need+' мин.':step.block?' по графику. Не согласовано ожидание на станции «'+step.block.via+'».':' отказ в ожидании.'));
   }
   if(chains.length)s.lastMonth.relays=chains;
+  return requests;
 }
 
 // A small, isolated exercise using the same solver and real service days.
 // Three different concessions make the cascade playable even on a quiet front.
-function samaraShift(delay=15,answers={}){
+function samaraShift(delay=15,answers={},player=6){
   const route=relayStarts.find(r=>r.first==='b218'&&r.last==='b233'&&
     relayOptions(r.job[0][1]).some(next=>next.last==='b203'));
-  const state={player:6,turn:1,cash:3,owner:{b218:7,b233:6,b203:4},
+  const state={player,turn:1,cash:3,owner:{b218:7,b233:6,b203:4},
     relations:{},aidHistory:{},log:[],lastMonth:{}};
+  if(player===4)influence(state,6,7,4,'Совместная перевозка');
   const incident={job:route.job,from:7,to:6,last:route.last,delay,need:delay-route.spare};
   settleRelays(state,[],new Set(),new Set(),answers,incident);
   return state;
@@ -3692,7 +3752,8 @@ function delayPanel(){
   }else{
     const vote=d.reply||d;
     const reason=v=>'Отношение к вам '+scoreText(v.trust)+' · память о помощи '+scoreText(v.memory)+' · предел ожидания '+spanMinutes(v.limit)+'.';
-    message=d.held?company+' согласилась подождать '+spanMinutes(d.held)+'.':
+    message=d.reply?.awaiting?'Нужен ваш ответ по следующей пересадке в конце хода.':
+      d.held?company+' согласилась подождать '+spanMinutes(d.held)+'.':
       d.reply?company+' отказалась. Нужно '+spanMinutes(d.need)+'.':
       'Попросите ППК «'+houses[d.id].short+'» подождать '+spanMinutes(d.need)+'.';
     details=reason(vote);
@@ -3714,6 +3775,7 @@ function delayPanel(){
     ${d.held?'<div>Прибытие в пункт назначения в '+dispatchTime(d.finish,b.end)+'.</div>':''}
     ${changed?'<div>Диспетчер указан с учётом заявок на торгах.</div>':''}
     ${details?'<div>'+esc(details)+'</div>':''}
+    ${relayNote(d.reply)}
     ${buttons}
     ${d.canAsk?'<div>Просьба бесплатна.</div>':''}
     ${!d.own&&!treaty(s,d.id)?'<div>Для проезда всё ещё нужен договор или захват ветки.</div>':''}
@@ -3744,7 +3806,8 @@ function connectionHint(inCard=false){
   else text=c.done?'После торгов заказ будет выполнен. В следующем месяце +1 действие.':'После торгов пройдёт первый рейс. Повторите его в следующем месяце.';
   const d=departureStatus(s,status.owner);
   const late=d&&!d.ok;
-  if(late&&status.ok)text='Пассажиры не успеют на № '+d.last+'. Не хватает '+spanMinutes(d.need)+'.';
+  if(late&&status.ok)text=d.reply?.awaiting?'Согласуйте ожидание № '+d.reply.awaiting.number+' при завершении хода.':
+    'Пассажиры не успеют на № '+d.last+'. Не хватает '+spanMinutes(d.need)+'.';
   const title=c.accepted?(status.ok&&!late?'Рейс '+(c.done+1)+' из 2':'Под угрозой'):'Заказ до конца хода';
   return `<button class="dispatchJob ${(!status.ok||late)&&c.accepted?'danger':''}" data-do="${inCard?'jobBranches':'connection'}">
     <span><b>${title} · ${esc(t.via)}</b>${esc(c.accepted?text:'Последняя пересадка · '+t.title+'. Принять можно бесплатно.')}</span>${icon('chev')}</button>`;
@@ -4254,6 +4317,18 @@ function waitReceipt(r){
     ${r.cost?' Расходы — '+r.cost+' млн ₽.':''}
     <br>Отношение ППК «${houses[r.from].short}» к вам ${scoreText(r.trust)} → ${scoreText(r.after)}</div>`;
 }
+function relayNote(r,player=s.player){
+  const n=r?.block||r?.awaiting||r?.agreed;
+  if(!n)return '';
+  const who=n.to===player?'Ваша ППК':'«'+houses[n.to].short+'»';
+  const station=esc(n.via)+' · № '+esc(n.number);
+  const result=r.block?(n.unanswered?'Нет ответа':who+' не согласовала ожидание')+
+    '. Нужно '+spanMinutes(n.need)+(n.limit!=null?', предел — '+spanMinutes(n.limit):'')+'.':
+    r.awaiting?'Нужно ваше согласие на '+spanMinutes(n.need)+'.':
+    who+' заранее согласовала ожидание на '+spanMinutes(n.need)+'.';
+  return `<div class="relayNote ${r.block?'risk':''}"><b>${station}</b><br>${result}
+    ${n.after!=null?' Отношение «'+houses[n.from].short+'» к «'+houses[n.to].short+'» '+scoreText(n.trust)+' → '+scoreText(n.after)+'.':''}</div>`;
+}
 function relayTimeline(steps,player=s.player){
   const who=id=>id===player?'Ваша ППК':houses[id].short;
   return steps.map((r,i)=>{
@@ -4267,14 +4342,15 @@ function relayTimeline(steps,player=s.player){
       <div class="hint">${swatch(houses[r.from])}${who(r.from)} → ${swatch(houses[r.to])}${who(r.to)}</div>
       <div class="hint">${i?'Задержка':'Опоздание'} +${r.delay} мин · запас ${spanMinutes(r.spare)}${r.walk?' · пешком '+spanMinutes(r.walk):''}. ${detail}</div>
       ${r.policy?'<div class="hint">Предел ожидания '+spanMinutes(r.policy.limit)+'.</div>':''}
+      ${relayNote(r,player)}
       ${r.after!=null?'<div class="hint">Отношение просителя '+scoreText(r.trust)+' → '+scoreText(r.after)+(r.cost?' · −'+r.cost+' млн ₽':'')+'</div>':''}
     </div>`;
   }).join('');
 }
 function relayReport(m){
   if(!m?.relays?.length)return '';
-  return m.relays.map(steps=>`<details class="relayReport" ${steps.length>1?'open':''}>
-    <summary>${steps.length>1?'Цепочка задержек':'Стыковка поездов'} · ${steps.length+1} ${steps.length<4?'поезда':'поездов'}</summary>
+  return m.relays.map(steps=>`<details class="relayReport" ${steps.length>1||steps[0].block?'open':''}>
+    <summary>${steps[0].block&&!steps[0].held?'Задержку не согласовали':steps.length>1?'Цепочка задержек':'Стыковка поездов'} · ${steps.length+1} ${steps.length<4?'поезда':'поездов'}</summary>
     ${relayTimeline(steps)}
   </details>`).join('');
 }
@@ -4296,6 +4372,7 @@ function rivalDispatches(m,locked=false){
         <div class="hint">Опоздание +${r.delay} мин${r.walk?' · пешком '+spanMinutes(r.walk):''}.
           Отправление ${r.accept?time(r.scheduled)+' → '+dispatchTime(r.departure,r.scheduled):'по графику в '+time(r.scheduled)} мск.</div>
         <div class="hint">Предел ожидания — ${spanMinutes(p.limit)}. Отношение диспетчера ${scoreText(p.trust)}, память о помощи ${scoreText(p.memory)}.</div>
+        ${relayNote(r)}
         ${locked?'<b>':`<button data-pair="${r.from}" data-focus="${r.to}">`}Отношение просителя <span>${scoreText(r.trust)} → ${scoreText(r.after)}</span>${locked?'</b>':icon('chev')+'</button>'}
       </section>`;
     }).join('')}
@@ -4306,6 +4383,7 @@ function waitTelegram(){
   if(!a)return waitReceipt(s.waitLetter?.answer);
   const {legs:[first,last],walk,crossing}=itinerary(a.job);
   const arrival=first.end+a.delay,ready=last.start+a.need;
+  const forecast=previewRelays(s,{...a,to:s.player},true).first;
   return `<section class="trainDelay waitTelegram">
     <div class="delayHead">${icon('train')} Просят задержать поезд</div>
     <strong>${swatch(houses[a.from])}${houses[a.from].name} · ${esc(stationName(last.from))}</strong>
@@ -4318,6 +4396,7 @@ function waitTelegram(){
       <span>Просят до<b>${dispatchTime(ready,last.start)}</b></span>
     </div>
     <div>${journeyDate(last.start)} · МСК · На посадку заложено ${interchangeMinutes} мин.</div>
+    ${relayNote(forecast)}
     <strong>Как изменится отношение к вам</strong>
     <div class="waitChoices">
       <button class="primary" data-do="allowWait" ${s.cash<a.cost?'disabled':''}>Подождать <span>${scoreText(a.trust)} → ${scoreText(a.yes)}</span></button>
@@ -4464,6 +4543,7 @@ function help(){
   dialog('Как играть',`
     <p><b>${houses[s.player].name}.</b> ${s.free?'Цель — объединить все доступные ветки ('+target(s)+').':'Для победы нужно '+target(s)+' веток за '+modes[s.mode].months+' ходов. На старте у вас '+s.start+'.'}</p>
     <h3>Последняя пересадка</h3>
+    <p><b>Сначала договориться, потом задержать.</b> ППК проверяет следующую пересадку заранее. Если пассажиры не успеют, диспетчер узнаёт, готова ли следующая компания ждать. Отказ в конце цепочки может остановить её уже на первой станции. За свой поезд вы решаете сами. Оба варианта можно попробовать в меню «Цепочка задержек · тренировка».</p>
     <p>Когда поезд задерживают, он прибывает на следующие станции с той же задержкой. Каждая пересадка поглощает часть опоздания. Если запаса не хватило, диспетчер просит следующую ППК подождать только недостающие минуты. Учитываются пешие переходы и пять минут на посадку. В цепочке могут участвовать и обычные рейсы. Если очередь дошла до вашего поезда, вы решаете, ждать ли пассажиров.</p>
     <p>В «Большой игре» диспетчеры других ППК тоже договариваются между собой после торгов. Если опоздание съело запас времени, отправитель просит задержать последний поезд. Принимающая ППК учитывает своё отношение к просителю и прежнюю помощь. Согласие улучшает отношение просителя на 8, отказ ухудшает на 6. Подробности — в разделе «Пересадки соперников» в итогах и сводке.</p>
     <p>Другие ППК тоже могут попросить задержать ваш последний поезд. Кнопка «Просят ждать» откроет телеграмму. Задержка до 10 минут бесплатна, дольше — 1 млн ₽. Действия не расходуются. Согласие улучшит отношение просителя на 8, отказ ухудшит на 6. Ответ останется в памяти о помощи. Если промолчать, поезд уйдёт вовремя без изменения отношений.</p>
@@ -4660,27 +4740,32 @@ function finish(answers={}){
   pass=null;$('notice').hidden=true;
   play(293,392,494);render(true);
 }
-function practiceRelay(delay=15,answers={}){
-  const practice=samaraShift(delay,answers);
+function practiceRelay(delay=15,answers={},player=6){
+  const practice=samaraShift(delay,answers,player);
   const {relayQuestion,relays}=practice.lastMonth;
   if(relayQuestion){relayPrompt(relayQuestion,answers,delay);return}
   const steps=relays[0],last=steps.at(-1);
   dialog('Учебная смена',`
-    <p><b>${last.held?'Обе пересадки сохранены':steps.length===1?'Поезд ушёл без пересадки':'В Самаре отказались ждать'}</b></p>
+    <p><b>${last.held?'Обе пересадки сохранены':steps[0].block&&!steps[0].held?'После вашего отказа оба поезда ушли по графику':steps.length===1?'Поезд ушёл без пересадки':'В Самаре отказались ждать'}</b></p>
     ${relayTimeline(steps,practice.player)}
     <p class="hint">Тренировка не меняет вашу партию.</p>
     <button class="primary" data-do="${delay===15?'practiceLong':'practiceRelay'}">Попробовать опоздание на ${delay===15?21:15} мин</button>
+    <button class="secondary" data-do="practiceFinal">Решить за последнего диспетчера</button>
     <button class="secondary" data-do="close">К карте</button>`);
 }
 function relayPrompt(q,answers,practiceDelay=null){
   const r=q.step,n=q.next;
-  dialog('Цепочка задержек',`
-    ${practiceDelay?'<p><b>Учебная смена · Самара</b><br>Вы за «Содружество». Три ППК, два пеших перехода. Сохранение не изменится.</p>':''}
-    ${relayTimeline(q.steps.slice(0,-1))}
+  const prior=q.steps.slice(0,-1),conditional=prior.filter(t=>t.awaiting&&t.to!==r.to);
+  dialog(conditional.length?'Согласование пересадки':'Цепочка задержек',`
+    ${practiceDelay?'<p><b>Учебная смена · Самара</b><br>Ваша ППК — «'+houses[r.to].short+'». Три ППК, два пеших перехода. Сохранение не изменится.</p>':''}
+    ${conditional.length?`<div class="relayForecast"><b>Сначала нужен ваш ответ</b>
+      ${conditional.map(t=>`<div>«${houses[t.to].short}» готова задержать № ${esc(t.number)} на ${spanMinutes(t.need)} · ${esc(t.via)}.</div>`).join('')}
+      <div>При отказе ${conditional.length===1?'этот поезд уйдёт':'эти поезда уйдут'} по графику.</div></div>`:''}
+    ${relayTimeline(prior.filter(t=>!conditional.includes(t)),r.to)}
     <section class="trainDelay waitTelegram">
       <strong>${swatch(houses[r.from])}${houses[r.from].name} просит подождать ${spanMinutes(r.need)}</strong>
       <b>${esc(r.via)} · № ${esc(r.feeder)} → № ${esc(r.number)}</b>
-      <div>Поезд № ${esc(r.feeder)} опаздывает на ${spanMinutes(r.delay)}. Запас на пересадку — ${spanMinutes(r.spare)}.</div>
+      <div>Поезд № ${esc(r.feeder)} ${conditional.length?'тогда опоздает':'опаздывает'} на ${spanMinutes(r.delay)}. Запас на пересадку — ${spanMinutes(r.spare)}.</div>
       <div class="delayTimes">
         <span>Прибытие<b>${dispatchTime(r.arrival,r.scheduled)}</b></span>
         <span>Ваш поезд<b>${time(r.scheduled)}</b></span>
@@ -4688,9 +4773,10 @@ function relayPrompt(q,answers,practiceDelay=null){
       </div>
       <div>Время московское · ${r.walk?'переход '+spanMinutes(r.walk)+' и ':''}${interchangeMinutes} мин на посадку</div>
     </section>
-    ${n?`<div class="relayForecast"><b>Если подождать · ${esc(n.via)}</b>
-      <div>№ ${esc(n.feeder)} опоздает на ${spanMinutes(n.delay)}. ${n.need>0?'Запаса в '+spanMinutes(n.spare)+' не хватит. Ваш диспетчер попросит ППК «'+houses[n.to].short+'» задержать № '+esc(n.number)+' на '+spanMinutes(n.need)+'.':'Следующая пересадка сохранится без задержки № '+esc(n.number)+'.'}</div></div>`:''}
-    <p class="hint">Ожидание ${q.cost?'стоит 1 млн ₽':'бесплатно'}. Отказ оставит пассажиров на станции. Ваша казна — ${q.cash} млн ₽.</p>
+    ${n?`<div class="relayForecast ${r.block?'risk':''}"><b>${r.block?'Следующая пересадка сорвётся':r.awaiting?'Нужен ещё один ответ':r.agreed?'Дальше вас подождут':'Запаса хватит'}</b>
+      <div>№ ${esc(n.feeder)} опоздает на ${spanMinutes(n.delay)}. Запас на пересадку — ${spanMinutes(n.spare)}.</div>
+      ${relayNote(r,r.to)||esc(n.via)+' · № '+esc(n.number)+' уйдёт по расписанию.'}</div>`:''}
+    <p class="hint">Ожидание ${q.cost?'стоит 1 млн ₽':'бесплатно'}. Ваша казна — ${q.cash} млн ₽.</p>
     <div class="waitChoices">
       <button class="primary" id="relayYes" ${q.cash<q.cost?'disabled':''}>Подождать<span>${scoreText(q.trust)} → ${scoreText(q.yes)}</span></button>
       <button class="secondary" id="relayNo">По графику<span>${scoreText(q.trust)} → ${scoreText(q.no)}</span></button>
@@ -4698,7 +4784,7 @@ function relayPrompt(q,answers,practiceDelay=null){
     ${practiceDelay?'':'<p class="hint">Выбор завершит ход, если других просьб нет. Закройте окно, чтобы вернуться к карте без изменений.</p>'}`);
   const choose=yes=>{
     const replies={...answers,[q.key]:yes};
-    if(practiceDelay)practiceRelay(practiceDelay,replies);else finish(replies);
+    if(practiceDelay)practiceRelay(practiceDelay,replies,r.to);else finish(replies);
   };
   $('relayYes').onclick=()=>choose(true);
   $('relayNo').onclick=()=>choose(false);
@@ -4716,10 +4802,11 @@ function endPrompt(){
     ${s.ap?'<p>Неиспользованные действия сгорят. Осталось '+s.ap+'.</p>':''}
     ${risk.length?'<p><b>Если закончить ход сейчас, вы потеряете '+branchCount(risk.length)+'.</b> '+(holdingsOf(s).length>=target(s)?'Для победы нужно удержать '+target(s)+' веток.':'Можно вернуться к карте и вмешаться.')+'</p><div class="list">'+risk.map(planRow).join('')+'</div>':''}
     ${risk.length&&(!aidReply(s)||risk.some(p=>p.k===aidReply(s).k))?rescueButton():''}
-    <button class="primary" data-do="finish">${timing&&!timing.ok?'Завершить без пересадки':'Завершить ход'}</button><button class="secondary" data-do="close">Вернуться к карте</button>`);
+    <button class="primary" data-do="finish">${timing?.reply?.awaiting?'Согласовать пересадку':timing&&!timing.ok?'Завершить без пересадки':'Завершить ход'}</button><button class="secondary" data-do="close">Вернуться к карте</button>`);
 }
 const commands={
   practiceRelay:()=>practiceRelay(),practiceLong:()=>practiceRelay(21),
+  practiceFinal:()=>practiceRelay(15,{},4),
   allowWait:()=>replyWait(true),denyWait:()=>replyWait(false),
   askDeparture:()=>handleDelay(false),loanDeparture:()=>handleDelay(true),
   connection:connectionDialog,takeConnection:()=>answerJob(true),skipConnection:()=>answerJob(false),
