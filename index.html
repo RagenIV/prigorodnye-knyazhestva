@@ -242,6 +242,11 @@ footer small{margin-bottom:3px}
 #finish:hover{background:#ec5c36;filter:none}
 dialog{padding:0;background:var(--paper);color:var(--ink);border:none;max-width:min(94vw,545px);width:100%;max-height:89dvh;box-shadow:0 18px 65px #0005;border-radius:12px;scrollbar-width:thin}
 dialog::backdrop{background:#12242399;backdrop-filter:blur(2px)}
+button{touch-action:manipulation}
+@media (pointer:coarse),(max-width:800px){
+  .paper,#panorama:after{display:none}
+  dialog::backdrop{backdrop-filter:none}
+}
 #sheet{padding:22px 25px 26px}
 #sheet h2{font-size:27px}
 #sheet h3{font-size:21px;margin:18px 0 6px}
@@ -258,6 +263,28 @@ dialog::backdrop{background:#12242399;backdrop-filter:blur(2px)}
 .list+.primary,.list+.secondary,#sheet .primary+.secondary{margin-top:15px}
 .log{border-top:1px solid var(--edge);padding:9px 0;font-size:14px}
 .log small{display:inline-block;font-size:10px;color:var(--soft);margin-right:6px}
+.totals{display:grid;grid-template-columns:1fr 1fr 1.25fr;text-align:center;background:var(--night);color:var(--paper);border-radius:8px;padding:13px 0;margin-bottom:10px;font-size:13px}
+.totals div+div{border-left:1px solid #fff3}
+.totals b{display:block;font-size:clamp(22px,6.5vw,28px);line-height:1.18;white-space:nowrap}
+.totals b span{font-size:16px;color:#d4e0d4}
+.totals div:first-child b{color:#a3ebbb}
+.totals .loss b{color:#ffa183}
+.change{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;padding:10px 2px;gap:5px;border-bottom:1px dashed var(--edge);font-size:16px;line-height:1.22}
+.change b{overflow-wrap:anywhere}
+.change .ico{flex:none}
+.operators{display:block;font-size:14px;margin-top:5px;color:#494f46}
+.operators .swatch{margin-right:5px}
+.change.lost,.change.held{border:0;border-left:4px solid;padding:11px 9px;border-radius:5px;margin-top:6px}
+.change.lost,.broken{background:#f9dfcf;color:#982f1c}
+.change.held{background:#dcead8;color:#175442}
+.broken{padding:9px;border-radius:5px}
+.moreMoves summary{padding:12px 0;color:#24554c;font-weight:700;cursor:pointer}
+.nextRisk{display:flex;gap:7px;align-items:center;margin-top:15px;color:#9b3724}
+.recapFoot{position:sticky;bottom:0;padding:13px 0 10px;background:var(--paper);box-shadow:0 -6px 6px -4px #fff8e8}
+@media(prefers-reduced-motion:no-preference){
+  .change{animation:arrival .18s ease-out}
+  @keyframes arrival{from{opacity:0;transform:translateY(6px)}}
+}
 .gazette{margin-top:19px;padding:10px 0 4px;display:grid;gap:4px;color:#555447;font:italic 14px/1.35 Georgia,serif;justify-items:start;text-align:left;border-top:3px double #bdb59d;width:100%}
 .gazette b{font:700 15px Georgia,serif;color:#3e4a42}
 .mobile{display:none}
@@ -1170,7 +1197,10 @@ function diplomacy(s){
     }
   }
 }
-function cover(s,k){return Math.max(0,Math.max(s.guard[k]||0,s.escorts?.[k]?.until||0)-s.turn+1)}
+function cover(s,k){
+  const post=s.post?.k===k?s.post.turn:0;
+  return Math.max(0,Math.max(s.guard[k]||0,s.escorts?.[k]?.until||0,post)-s.turn+1);
+}
 function quote(s,k,id=s.player){
   const b=branches[k],near=b.neighbors.filter(a=>s.owner[a]===id);
   const source=near.sort((a,b)=>branches[b].trips-branches[a].trips)[0];
@@ -1291,6 +1321,8 @@ function tenders(s,mobilize=null){
   const choices=[],taken=new Set(plans.map(p=>p.k)),committed=new Set();
   let slots=s.mode===0?1:2;
   const counts=houses.map(h=>holdingsOf(s,h.id).length);
+  const growth=Math.max(0,counts[s.player]-s.start);
+  const counter=new Map(growth>=2&&s.lastMonth?.turn===s.turn-1?s.lastMonth.gains.map(g=>[g.k,g.previous]):[]);
   const routes=reliefRoutes(s,counts);
   const transfers=s.transfers??[];
   const followUp=new Map(transfers.map(t=>[t.id,t.follow]));
@@ -1312,11 +1344,12 @@ function tenders(s,mobilize=null){
       const {base,memory,opinion}=assessments.get(pair);
       const assist=s.assists?.[id];
       const help=assist?.attacker===owner?assist:null;
+      const reclaim=ours&&counter.get(k)===id;
       const tactical=q.isolated||loss||follow||repair;
       // Changing one relationship must not reshuffle other bidders' random rolls.
       const passing=!joint&&!tactical&&skip[id];
       const tieBreak=passing?0:random(s)*3;
-      if(!help&&passing&&opinion>-45)continue;
+      if(!help&&!reclaim&&passing&&opinion>-45)continue;
       if(!joint&&opinion>10&&!tactical)continue;
       // A friend will break the peace only to reconnect its own lines immediately.
       if(!joint&&opinion>=45&&repair?.steps!==1)continue;
@@ -1327,9 +1360,11 @@ function tenders(s,mobilize=null){
         follow?16+3*Math.log2(follow.loss):0;
       // Past answers also break close contests within the same attitude band.
       const preference=repair?.steps===1?0:-(memory?.impact||0)/2;
-      const rank=Math.max(rescue,attack+hostilityBonus(opinion,loss,follow))+Math.min(rescue,attack)*.15+tieBreak+preference+
+      // The last operator wants its line back. Rapid expansion attracts rival bids.
+      const pressure=ours&&growth>=2&&opinion<=10?Math.min(32,growth*4):0;
+      const rank=Math.max(rescue,attack+hostilityBonus(opinion,loss,follow),reclaim?64:0)+pressure+Math.min(rescue,attack)*.15+tieBreak+preference+
         q.saving-(s.depot[k]?2:0)-q.home*.6;
-      choices.push({k,id,rank,joint,opinion,base,memory,loss,help,from:repair?.from??q.source,isolated:q.isolated,follow:follow?.k,repair});
+      choices.push({k,id,rank,joint,opinion,base,memory,loss,help,reclaim,from:repair?.from??q.source,isolated:q.isolated,follow:follow?.k,repair});
     }
   }
   // Joint operations come first, trusted partners are considered only as a last resort.
@@ -1350,6 +1385,18 @@ function livePlans(s){
     (!p.isolated||detached(s).has(p.k))&&!cover(s,p.k)&&!treaty(s,p.id,s.owner[p.k])&&!(s.fresh[p.k]>=s.turn));
 }
 function threats(s){return livePlans(s).filter(p=>s.owner[p.k]===s.player)}
+function protectApproach(s){
+  // One mobile reserve. Never invalidate another company's bid or close a narrow front.
+  s.post=null;
+  const growth=holdingsOf(s).length-s.start;
+  if(growth<2||((s.mode!==1||growth<5)&&s.turn%2))return;
+  const options=frontier(s);
+  if(options.length<2)return;
+  const bid=threats(s).find(p=>options.includes(p.from)&&!s.plans.some(other=>other.k===p.from));
+  if(!bid)return;
+  s.post={k:bid.from,turn:s.turn};
+  if(s.order===bid.from)s.order=order(s);
+}
 function order(s){
   const options=frontier(s);
   return options.length?pick(s,options):null;
@@ -1416,7 +1463,7 @@ function upgradeGame(s){
 function check(s,last=false){
   const n=holdingsOf(s).length,mode=modes[s.mode];
   if(!n)s.end='lost';
-  else if(n>=target(s))s.end='won';
+  else if(n>=target(s)&&(last||n-threats(s).length>=target(s)))s.end='won';
   else if(reach(holdingsOf(s))<target(s))s.end='blocked';
   else if(last&&!s.free&&s.turn>=mode.months)s.end='time';
 }
@@ -1460,6 +1507,7 @@ function act(s,k,kind){
   let text;
   if(kind==='take'){
     const before=detached(s);
+    (s.conquests??=[]).push({k,previous:id});
     s.owner={...s.owner,[k]:s.player};s.fresh[k]=s.turn;
     delete s.depot[k];delete s.guard[k];
     text=name+' теперь у вас. Прежний оператор — '+houses[id].name+'.';
@@ -1525,9 +1573,16 @@ function nextTurn(s){
     if(restored[h.id])record(s,'«'+h.short+'» вернула в основную сеть '+branchCount(restored[h.id])+'.');
   }
   s.severed=severed[s.player];
+  const gains=s.conquests??Object.keys(s.fresh).filter(k=>s.fresh[k]===s.turn&&old[k]===s.player).map(k=>({k}));
+  s.lastMonth={turn:s.turn,gains,restored:restored[s.player],severed:s.severed,total:holdingsOf(s).length,
+    stopped:s.plans.filter(p=>old[p.k]===s.player&&s.fresh[p.k]!==s.turn&&!bids.includes(p)).map(p=>({k:p.k,id:p.id}))};
+  s.conquests=[];
   if(s.severed)record(s,'От основной сети отрезано веток — '+s.severed+'. Откройте сводку, чтобы вернуть связь.');
   check(s,true);
-  if(s.end)return true;
+  if(!s.end)beginMonth(s);
+  return true;
+}
+function beginMonth(s){
   s.cash+=income(s);s.turn++;s.ap=3;
   s.incidents=s.incidents.filter(e=>e.turn===s.turn-1);
   diplomacy(s);
@@ -1535,9 +1590,9 @@ function nextTurn(s){
   standUp(s);
   s.order=order(s);s.plans=tenders(s);
   askAid(s,true);
+  protectApproach(s);
   if(s.turn%3===0)s.event=Math.floor(random(s)*affairs.length);
   record(s,quips[(s.turn-1)%quips.length]);
-  return true;
 }
 function decide(s,i){
   const option=affairs[s.event]?.[i+2];
@@ -1680,9 +1735,25 @@ function makeAtlas(canvas,mini,select){
     }
     return path;
   }
-  const countries=shape(GEO.world),lakes=shape(GEO.lakes),rivers=shape(GEO.rivers);
-  const country=new Path2D();
-  for(const region of Object.values(GEO.regions))country.addPath(shape(region.shape));
+  // Keep complete rings for clipping but skip distant coastlines at local zoom.
+  function parts(lines){
+    return lines.map(flat=>{
+      let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
+      for(let i=0;i<flat.length;i+=2){
+        const [x,y]=project(flat[i]/1e4,flat[i+1]/1e4);
+        l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);
+      }
+      return {box:[l,t,r,b],path:shape([flat])};
+    });
+  }
+  function nearby(items,radius){
+    const path=new Path2D();
+    for(const item of items)if(!outside(item.box,radius))path.addPath(item.path);
+    return path;
+  }
+  const countries=parts(GEO.world),lakes=parts(GEO.lakes),rivers=parts(GEO.rivers);
+  const land=parts(Object.values(GEO.regions).flatMap(region=>region.shape));
+  const country=nearby(land,Infinity);
   const zones={},lines={},bounds={},zoneBounds={};
   for(const k of playable){
     const zone=zones[k]=new Path2D(),line=lines[k]=new Path2D();
@@ -1720,17 +1791,17 @@ function makeAtlas(canvas,mini,select){
   for(const x of [-11,0,11]){ink.moveTo(x,11);ink.lineTo(x+11,0)}
   ink.stroke();
   const hatch=g.createPattern(stripe,'repeat');
-  function paintOwners(c,scale,miniature){
-    const radius=Math.hypot(W,H)/(2*scale)+2;
-    c.save();c.fillStyle='#d6d5bd';c.fill(country);c.clip(country);
+  function paintOwners(c,scale,miniature,radius,outline=country,preview=false){
+    c.save();c.fillStyle='#d6d5bd';c.fill(outline);
     c.lineWidth=.9/scale;c.lineJoin='round';
     for(const k of playable){
       if(!miniature&&outside(zoneBounds[k],radius))continue;
       c.fillStyle=c.strokeStyle=houses[state.owner[k]].fill;
-      c.stroke(zones[k]);c.fill(zones[k],'evenodd');
+      if(!preview)c.stroke(zones[k]);
+      c.fill(zones[k],'evenodd');
     }
-    if(!miniature){
-      if(railMode){c.fillStyle='#fff8e79c';c.fill(country)}
+    if(!miniature&&!preview){
+      if(railMode){c.fillStyle='#fff8e79c';c.fill(outline)}
       hatch.setTransform(new DOMMatrix().scale(1/scale));
       c.fillStyle=hatch;
       for(const k of detached(state)){
@@ -1744,13 +1815,9 @@ function makeAtlas(canvas,mini,select){
         c.lineWidth=(ours?1.8:1.15)/scale;
         c.strokeStyle=ours?houses[state.player].ink:'#554e42bf';c.stroke(path);
       }
-      const selected=Array.isArray(trip)?null:state.selected;
-      for(const k of new Set([selected,hover]))if(k){
-        c.fillStyle=k===selected?'#fff9dc55':'#ffffff50';c.fill(zones[k],'evenodd');
-        c.lineWidth=(k===selected?1.65:1)/scale;c.strokeStyle='#243638b0';
-        c.setLineDash([4/scale,4/scale]);c.stroke(zones[k]);c.setLineDash([]);
-      }
     }
+    // Mask the completed layer once instead of clipping every stroke to the coastline.
+    c.globalCompositeOperation='destination-in';c.fillStyle='#fff';c.fill(outline);
     c.restore();
   }
   // Batch short pieces by map tile, so the full rail layer remains continuous even when zoomed out.
@@ -1818,18 +1885,23 @@ function makeAtlas(canvas,mini,select){
     if(zoom<=fit()*1.001){all();return}
     const [p,q]=invert(x,y);cx+=a-p;cy+=b-q;request();
   }
+  const terrain=document.createElement('canvas'),bg=terrain.getContext('2d');
+  let cache=null,wheeling=false,wheelEnd,previousTrain;
   function request(){if(!redraw)redraw=requestAnimationFrame(draw)}
   function resize(){
-    W=canvas.clientWidth;H=canvas.clientHeight;D=Math.min(2,window.devicePixelRatio||1);
+    const w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(2,window.devicePixelRatio||1);
+    if(W===w&&H===h&&D===d)return;
+    W=w;H=h;D=d;cache=null;
     base.width=canvas.width=Math.round(W*D);base.height=canvas.height=Math.round(H*D);
     mini.width=small.w*2;mini.height=small.h*2;
     if(state)request();
   }
   const miniBase=document.createElement('canvas');
-  let miniOwners='';
+  let miniOwners;
   function drawMini(){
+    if(W<=520&&!mini.offsetWidth)return;
     const z=small.w/(world[2]-world[0]),offset=small.h/2-(world[3]+world[1])/2*z;
-    const owners=playable.map(k=>state.owner[k]).join('');
+    const owners=state.owner;
     if(owners!==miniOwners){
       miniBase.width=mini.width;miniBase.height=mini.height;
       const c=miniBase.getContext('2d');
@@ -1850,32 +1922,78 @@ function makeAtlas(canvas,mini,select){
   function dot(x,y,r,c){
     g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=c;g.fill();
   }
-  function draw(){
-    redraw=0;if(!state||!W||!H)return;
-    const S=state,pass=Array.isArray(trip),k=pass?null:S.selected;
-    const attacks=livePlans(S).filter(p=>S.owner[p.k]===S.player||p.k===k);
-    const atRisk=attacks.map(p=>p.k);
-    g.setTransform(D,0,0,D,0,0);g.lineJoin='round';g.lineCap='round';g.fillStyle='#b9d6d8';g.fillRect(0,0,W,H);
-    g.save();viewWorld(g);
-    const stroke=(p,c,w)=>{g.strokeStyle=c;g.lineWidth=w/zoom;g.stroke(p)};
-    const fill=(p,c)=>{g.fillStyle=c;g.fill(p)};
-    fill(countries,'#e7e1c9');stroke(countries,'#b3ab94',1.3);
-    paintOwners(g,zoom,false);
-    stroke(grid,'#4b5c5621',.7);
-    stroke(rivers,'#729ea9a1',zoom>.45?1.4:.7);fill(lakes,'#adced5');stroke(lakes,'#749eac',.6);
-    const radius=Math.hypot(W,H)/(2*zoom);
-    g.lineWidth=(railMode?1.55:zoom>.9?1.1:zoom>.23?.85:.64)/zoom;
-    g.strokeStyle=railMode?'#243e4670':'#3d342d3a';
-    for(const line of tracks){
-      if(line.l>cx+radius||line.r<cx-radius||line.t>cy+radius||line.b<cy-radius)continue;
-      g.stroke(zoom<1.1?line.simplified:line.line);
+  // One padded map bitmap. Pan by cropping it and pinch by scaling it until release.
+  // Ownership is immutable between transfers. Selection and alerts live above it.
+  function buildTerrain(preview){
+    const pad=Math.min(260,Math.ceil(Math.max(W,H)*.53));
+    const width=W+2*pad,height=H+2*pad;
+    const resolution=Math.min(D,preview?.8:1.5,Math.sqrt(3200000/(width*height)),4096/Math.max(width,height));
+    terrain.width=Math.ceil(width*resolution);terrain.height=Math.ceil(height*resolution);
+    const radius=Math.hypot(width,height)/(2*zoom)+3;
+    const outline=nearby(land,radius);
+    cache={cx,cy,angle,zoom,owner:state.owner,railMode,width,height,outline,preview};
+    bg.setTransform(resolution,0,0,resolution,0,0);
+    bg.lineJoin='round';bg.lineCap='round';
+    bg.translate(pad,pad);viewWorld(bg);
+    const stroke=(p,c,w)=>{bg.strokeStyle=c;bg.lineWidth=w/zoom;bg.stroke(p)};
+    const fill=(p,c)=>{bg.fillStyle=c;bg.fill(p)};
+    const worldPath=nearby(countries,radius);
+    paintOwners(bg,zoom,false,radius,outline,preview);
+    bg.save();bg.globalCompositeOperation='destination-over';
+    if(!preview)stroke(worldPath,'#b3ab94',1.3);
+    fill(worldPath,'#e7e1c9');
+    bg.setTransform(1,0,0,1,0,0);bg.fillStyle='#b9d6d8';bg.fillRect(0,0,terrain.width,terrain.height);
+    bg.restore();
+    if(!preview){
+      const water=nearby(lakes,radius);
+      stroke(grid,'#4b5c5621',.7);
+      stroke(nearby(rivers,radius),'#729ea9a1',zoom>.45?1.4:.7);fill(water,'#adced5');stroke(water,'#749eac',.6);
+      bg.lineWidth=(railMode?1.55:zoom>.9?1.1:zoom>.23?.85:.64)/zoom;
+      bg.strokeStyle=railMode?'#243e4670':'#3d342d3a';
+      for(const line of tracks){
+        if(line.l>cx+radius||line.r<cx-radius||line.t>cy+radius||line.b<cy-radius)continue;
+        bg.stroke(zoom<1.1?line.simplified:line.line);
+      }
     }
     const visible=playable.filter(key=>!outside(bounds[key],radius));
     const w=zoom<.2?.85:zoom<.6?1.25:zoom<1.8?1.9:3;
-    if(zoom>.25)for(const key of visible)stroke(lines[key],'#fffde872',w+1.6);
+    if(!preview&&zoom>.25)for(const key of visible)stroke(lines[key],'#fffde872',w+1.6);
     for(const key of visible){
-      const owner=houses[S.owner[key]];
+      const owner=houses[state.owner[key]];
       stroke(lines[key],owner.ink,w+(railMode?.6:0));
+    }
+  }
+  function backdrop(moving){
+    if(cache&&cache.owner===state.owner&&cache.angle===angle&&cache.railMode===railMode&&
+      (moving||!cache.preview&&cache.zoom===zoom)){
+      const [x,y]=screen([cache.cx,cache.cy]),ratio=zoom/cache.zoom;
+      const w=cache.width*ratio,h=cache.height*ratio;
+      if(x-w/2<=0&&y-h/2<=0&&x+w/2>=W&&y+h/2>=H&&ratio<2.4){
+        g.drawImage(terrain,x-w/2,y-h/2,w,h);return;
+      }
+    }
+    buildTerrain(moving);
+    g.drawImage(terrain,(W-cache.width)/2,(H-cache.height)/2,cache.width,cache.height);
+  }
+  function draw(){
+    redraw=0;if(!state||!W||!H)return;
+    const S=state,pass=Array.isArray(trip),k=pass?null:S.selected;
+    const moving=wheeling||moved&&pointers.size>0;
+    const attacks=livePlans(S).filter(p=>S.owner[p.k]===S.player||p.k===k);
+    const atRisk=attacks.map(p=>p.k);
+    g.setTransform(D,0,0,D,0,0);g.lineJoin='round';g.lineCap='round';
+    backdrop(moving);
+    const radius=Math.hypot(W,H)/(2*zoom);
+    const visible=playable.filter(key=>!outside(bounds[key],radius));
+    g.save();viewWorld(g);
+    const stroke=(p,c,w)=>{g.strokeStyle=c;g.lineWidth=w/zoom;g.stroke(p)};
+    if(!moving&&(hover||k)){
+      g.save();g.clip(cache.outline);
+      for(const key of new Set([k,hover]))if(key&&!outside(zoneBounds[key],radius)){
+        g.fillStyle=key===k?'#fff9dc55':'#ffffff50';g.fill(zones[key],'evenodd');
+        g.setLineDash([4/zoom,4/zoom]);stroke(zones[key],'#243638b0',key===k?1.65:1);
+      }
+      g.restore();
     }
     for(const key of [hover,k])if(key){
       stroke(lines[key],'#fff7d9',8);stroke(lines[key],'#162e35',5.4);
@@ -1916,8 +2034,9 @@ function makeAtlas(canvas,mini,select){
     if(W>520)boxes.push([0,H-146,195,H]);
     const stationLabels=[];
     function available(x,y,w,h){return x>1&&y>2&&x+w<W-2&&y+h<H-1&&!boxes.some(b=>x<b[2]&&x+w>b[0]&&y<b[3]&&y+h>b[1])}
-    if(railMode||zoom>1.4){
+    if(!moving&&(railMode||zoom>1.4)){
       for(let i=0;i<stationsXY.length;i++){
+        if(Math.abs(stationsXY[i][0]-cx)>radius||Math.abs(stationsXY[i][1]-cy)>radius)continue;
         const [x,y]=screen(stationsXY[i]);if(x<0||y<0||x>W||y>H)continue;
         dot(x,y,zoom>2?2:1.15,'#224249');
         if(zoom>2.2){
@@ -2003,22 +2122,29 @@ function makeAtlas(canvas,mini,select){
     document.getElementById('scale').style.width=units*zoom+'px';
     document.getElementById('scale').textContent=units+' км';
     document.getElementById('needle').style.transform='rotate('+(angle-Math.atan2(cx,cy))+'rad)';
-    drawMini();paint(performance.now());
+    drawMini();paint(performance.now(),true);
   }
-  function paint(now){
-    ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(base,0,0);
+  function paint(now,full=false){
+    ctx.setTransform(1,0,0,1,0,0);
+    if(full)ctx.drawImage(base,0,0);
+    else if(previousTrain)ctx.drawImage(base,...previousTrain,...previousTrain);
+    previousTrain=null;
     if(train.length<2||train.at(-1)[2]<42)return;
     const d=train.at(-1)[2]*((now%8500)/8500);
     const i=train.findIndex(point=>point[2]>d);
     if(i<1)return;
     const [x,y,start]=train[i-1],[u,v,end]=train[i],pct=(d-start)/(end-start);
-    ctx.save();ctx.scale(D,D);ctx.translate(x+(u-x)*pct,y+(v-y)*pct);ctx.rotate(Math.atan2(v-y,u-x));
+    const a=x+(u-x)*pct,b=y+(v-y)*pct;
+    if(a<-15||b<-15||a>W+15||b>H+15)return;
+    const pad=Math.ceil(15*D);
+    previousTrain=[Math.floor(a*D)-pad,Math.floor(b*D)-pad,2*pad,2*pad];
+    ctx.save();ctx.scale(D,D);ctx.translate(a,b);ctx.rotate(Math.atan2(v-y,u-x));
     ctx.fillStyle='#fff6dc';ctx.beginPath();ctx.roundRect(-10,-5.5,20,11,3);ctx.fill();
     ctx.strokeStyle='#172e35';ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle='#be4027';ctx.fillRect(-9,-4,17,8);
     ctx.fillStyle='#19373b';ctx.fillRect(4,-3,3,6);ctx.fillRect(-6,-3,7,6);ctx.restore();
   }
   function animate(now){
-    if(!document.hidden&&train.length&&now-lastTime>45){paint(now);lastTime=now}
+    if(!document.hidden&&train.length&&!pointers.size&&!wheeling&&now-lastTime>45&&!document.getElementById('modal').open){paint(now);lastTime=now}
     requestAnimationFrame(animate);
   }
   function hit(x,y){
@@ -2043,7 +2169,7 @@ function makeAtlas(canvas,mini,select){
       }
     }
     if(best)return best;
-    if(!ctx.isPointInPath(country,px,py))return;
+    if(!ctx.isPointInPath(cache?.outline??country,px,py))return;
     return playable.find(k=>{
       const [l,t,r,b]=zoneBounds[k];
       return px>=l&&px<=r&&py>=t&&py<=b&&ctx.isPointInPath(zones[k],px,py,'evenodd');
@@ -2090,10 +2216,15 @@ function makeAtlas(canvas,mini,select){
     pointers.delete(e.pointerId);
     if(!pointers.size){
       canvas.classList.remove('grabbing');
+      if(moved)request();
       if(!moved&&e.type==='pointerup'){const key=hit(...coords(e));if(key)select(key)}
     }else{last=gesture();moved=true}
   };
-  canvas.onwheel=e=>{e.preventDefault();hide();changeZoom(Math.exp(-Math.max(-150,Math.min(150,e.deltaY))*.002),...coords(e))};
+  canvas.onwheel=e=>{
+    e.preventDefault();hide();wheeling=true;clearTimeout(wheelEnd);
+    wheelEnd=setTimeout(()=>{wheeling=false;request()},110);
+    changeZoom(Math.exp(-Math.max(-150,Math.min(150,e.deltaY))*.002),...coords(e));
+  };
   mini.onclick=e=>{
     const r=mini.getBoundingClientRect(),z=small.w/(world[2]-world[0]);
     cx=(e.clientX-r.left)/r.width*small.w/z+world[0];
@@ -2166,7 +2297,10 @@ try{
   }
 }catch{saved=false}
 s??=startGame();
+let selectionTimer;
+window.addEventListener('pagehide',()=>{if(selectionTimer)save()});
 function save(){
+  clearTimeout(selectionTimer);selectionTimer=null;
   try{localStorage.setItem(storage,JSON.stringify({state:s,rails,sound}));saved=true}catch{saved=false}
 }
 function note(text){
@@ -2252,7 +2386,8 @@ function attackPolicy(from,to,n){
 }
 function planRow(p){
   const ours=s.owner[p.k]===s.player;
-  const actor=(p.joint?'Коалиция · ':'')+houses[p.id].short+(ours?' наступает с ветки «':' → '+houses[s.owner[p.k]].short+' · с ветки «')+branches[p.from].name+'».';
+  const actor=(p.joint?'Коалиция · ':'')+houses[p.id].short+(ours?(p.reclaim?' пытается вернуть ветку с участка «':' наступает с ветки «'):' → '+houses[s.owner[p.k]].short+' · с ветки «')+branches[p.from].name+'».'+
+    (ours&&cover(s,p.from)?' Подход защищён.':'');
   const warning=p.isolated&&ours?'Верните связь, чтобы сорвать заявку.':forecast(p);
   const help=p.help?'Вступается за ППК «'+houses[p.help.previous].short+'».':'';
   return row(p.k,actor,[help,reliefNote(p),warning].filter(Boolean).join(' '),ours,p);
@@ -2283,10 +2418,12 @@ function helpPanel(aid,crew){
     <b>${houses[aid.id].short} ${action}</b>
     Повод — захват ветки «${esc(branches[aid.k].name)}» →</span></button>`;
 }
+const widePanel=matchMedia('(min-width:801px)');
+widePanel.addEventListener('change',()=>{if(widePanel.matches)updatePanel()});
 function updatePanel(){
   const k=s.selected,r=branches[k],h=houses[s.owner[k]],mine=h?.id===s.player,info=livePlans(s).find(p=>p.k===k);
   if(pass!==null){showPass();return}
-  if(face!==h?.id||!$('panorama').children.length){
+  if(widePanel.matches&&(face!==h?.id||!$('panorama').children.length)){
     $('panorama').innerHTML=railwayPoster(h?.ink||'#795942',h?.fill||'#b1966a');face=h?.id;
   }
   const q=quote(s,k),deal=treaty(s,h.id),shield=cover(s,k);
@@ -2294,7 +2431,7 @@ function updatePanel(){
   const tag=!mine&&shield?'<span class="badge fortified">Защита</span>':q.isolated?'<span class="badge">Отрезана</span>':info?'<span class="badge">Под угрозой</span>':s.order===k?'<span class="badge gold">★ Заказ</span>':mine?'<span class="badge green">Ваша ветка</span>':'';
   const link=(mine?q.isolated:!q.source)?nextLink(s,k):null;
   const detail=mine?[
-    info?'Заявка от «'+houses[info.id].short+'». '+(info.isolated?'Верните связь или защитите ветку до конца хода.':'Защитите ветку до конца хода.'):'',
+    info?(info.reclaim?'«'+houses[info.id].short+'» пытается вернуть ветку. ':'Заявка от «'+houses[info.id].short+'». ')+(info.isolated?'Верните связь или защитите ветку до конца хода.':'Защитите ветку до конца хода.'):'',
     shield?'Защита действует ещё '+turns(shield)+'.':'',
     s.depot[k]?'Депо приносит +1 млн ₽ за ход.':'',
     s.fresh[k]===s.turn?'Тендер выигран. В этом ходу конкуренты уже не успеют.':''
@@ -2322,7 +2459,7 @@ function updatePanel(){
     ${warning?'<div class="cut">'+icon('alert')+esc(warning)+'</div>':
       loss?`<div class="cut ${shield?'defense':''}">${icon(shield?'shield':'rail')}${mine?'Потеря узла отрежет ':'Захват узла отрежет '}${branchCount(loss)}${mine?' от вашей сети.':' у соперника.'}</div>`:''}
     ${info?.follow&&warning&&!loss?`<button class="response" data-go="${info.follow}">Показать следующий узел →</button>`:''}
-    ${info?`<button class="response" data-go="${info.from}">${mine?'Источник угрозы':'Заявка «'+houses[info.id].short+'»'} · ${esc(branches[info.from].name)} →</button>`:''}
+    ${info?`<button class="response" data-go="${info.from}">${mine?(cover(s,info.from)?'Подход защищён':'Источник угрозы'):'Заявка «'+houses[info.id].short+'»'} · ${esc(branches[info.from].name)} →</button>`:''}
     ${q.isolated?'<div class="cut">'+icon('alert')+(mine?'Связь потеряна. Конкуренты в первую очередь подают заявки на отрезанные ветки.':q.source?'За изоляцию ветки вы получаете дополнительную скидку 3 млн ₽.':'Отрезана от основной сети владельца.')+'</div>':''}
     ${link?`<button class="response" data-go="${link}">${mine?'Вернуть связь':'Начать с ветки'} · ${esc(branches[link].name)} →</button>`:''}
     ${describeTrip()}
@@ -2342,7 +2479,7 @@ function updatePanel(){
     </div>
     <button data-do="report" class="gazette"><b>Вестник пригорода</b><span>${quips[(s.turn-1)%quips.length]}</span></button>`;
 }
-function render(){
+function render(showRecap=false){
   const me=houses[s.player],mode=modes[s.mode],risk=threats(s),n=holdingsOf(s).length;
   route=branches[s.selected].sample;
   $('turn').textContent=s.turn+(s.free?'':' / '+mode.months);
@@ -2371,11 +2508,13 @@ function render(){
   $('audio').innerHTML=icon(sound?'sound':'mute');$('audio').title=sound?'Выключить звук':'Включить звук';
   $('political').setAttribute('aria-pressed',String(!rails));$('rail').setAttribute('aria-pressed',String(rails));
   updatePanel();map.update(s,pass===null?route:tickets[pass].points,rails);save();
-  if(s.end)outcome();else if(s.event!==null)eventDialog();
+  if(showRecap)recap();else if(s.end)outcome();else if(s.event!==null)eventDialog();
 }
 function selectBranch(k,focus=false){
   if(!branches[k])return;
-  close();pass=null;s.selected=k;play(420);render();
+  close();pass=null;s.selected=k;play(420);
+  route=branches[k].sample;updatePanel();map.update(s,route,rails);
+  clearTimeout(selectionTimer);selectionTimer=setTimeout(save,150);
   document.querySelector('aside').scrollTop=0;
   if(focus&&hubs[k])map.reveal(k);
 }
@@ -2819,8 +2958,9 @@ function reports(){
   const cut=holdingsOf(s).filter(k=>detached(s).has(k));
   const guarded=playable.filter(k=>s.owner[k]!==s.player&&cover(s,k)&&!s.escorts?.[k]&&quote(s,k).source);
   dialog('Диспетчерская сводка',`
+    ${s.lastMonth?'<button class="secondary" data-do="recap">'+icon('log')+'Итоги хода · '+month(s.lastMonth.turn)+' →</button>':''}
     ${aidReminder()}
-    <p>${risk.length?'Защитите ветку или заберите участок, с которого наступает соперник. '+(risk.some(p=>p.joint)?'С участниками коалиции против вас договориться нельзя.':'Можно также заключить договор с соперником.'):'В этом месяце никто не претендует на ваши ветки.'}</p>
+    <p>${risk.length?'Защитите свою ветку или попросите помощи. Если подход открыт, можно забрать его и сорвать заявку. '+(risk.some(p=>p.joint)?'С участниками коалиции против вас договориться нельзя.':'Можно также заключить договор с соперником.'):'В этом месяце никто не претендует на ваши ветки.'}</p>
     ${s.proposal||coalition(s)?'<button class="secondary" data-do="talks">'+icon('pact')+(s.proposal?'Телеграмма от ППК «'+houses[s.proposal.from].short+'»':'Цель коалиции — '+houses[coalition(s).target].name)+'</button>':''}
     <div class="list">${risk.map(planRow).join('')}</div>
     ${rescueButton()}
@@ -2877,6 +3017,8 @@ function help(){
     <p>Нажмите на линию или на землю рядом с ней. Цвет показывает, кому принадлежит ближайшая ветка. Пунктир выделяет выбранный участок. Кнопка «Соседние» откроет примыкающие линии.</p>
     <p>У вас три действия в месяц. Можно забирать только ветки с общей станцией с любой из ваших. Нажмите «К захвату», чтобы увидеть список. Пешие переходы и договоры не дают права на захват. Участки за развилкой останутся у прежнего владельца. За ветку со звездой казна вернёт 4 млн ₽.</p>
     <p>! Красные стрелки показывают заявки конкурентов. Откройте «Сводку». Можно защитить свою ветку на 3 хода, забрать исходную ветку соперника или заключить с ним договор на 2 хода. Текущий ход входит в срок.</p>
+    <p>Когда ваша сеть вырастет на две ветки, прежние владельцы начнут активнее отбивать свои линии. Один из соперников может на ход защитить подход к вашей ветке. Синий щит на карте показывает, что забрать этот участок сейчас нельзя.</p>
+    <p>Для победы нужно удержать нужное число веток с учётом заявок соперников. После хода откроются итоги месяца. Их можно снова посмотреть в «Сводке».</p>
     <h3>Отношения ППК</h3>
     <p>В «Переговорах» выберите «Отношения ППК». Отношения могут быть невзаимными. Договор улучшает оценки обеих сторон, захват ветки обижает прежде всего её владельца. Чтобы помириться, откройте историю и одолжите компании резервный состав.</p>
     <p>При выборе цели ППК учитывает отношение к владельцу ветки и помнит, как он отвечал на её просьбы. При прочих равных она побережёт того, кто её выручил, и скорее атакует того, кто отказал. При итоговой оценке от +11 она избегает обычных захватов, от +45 готова атаковать только ради немедленного восстановления связи. С −45 компания может предпочесть окружение за два хода лёгкой добыче.</p>
@@ -2924,12 +3066,43 @@ function credits(){
     <p>Координаты и геометрия путей © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">участники OpenStreetMap</a> (ODbL). Контуры, реки и озёра — <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>. Карта схематична. Линия выбранного рейса соединяет остановки. Скорость анимации условная.</p>
     <p>Ветки восстановлены по остановкам и развилкам. Схема упрощена. Цветная зона тянется примерно до 110 км от ближайшей линии. Вне зон нет тендеров. Одна электричка может проходить через владения нескольких ППК.</p>`);
 }
+function recap(){
+  const m=s.lastMonth;
+  if(!m)return;
+  const lost=s.transfers.filter(t=>t.previous===s.player);
+  const others=s.transfers.filter(t=>t.previous!==s.player);
+  const locked=!!s.end||s.event!==null;
+  const risk=s.end?[]:threats(s);
+  const company=id=>swatch(houses[id])+houses[id].short;
+  function line(k,description,style=''){
+    const tag=locked?'div':'button';
+    return `<${tag} class="change ${style}" ${locked?'':'data-go="'+k+'"'}>
+      <span><b>${esc(branches[k].name)}</b><span class="operators">${description}</span></span>
+      ${locked?'':icon('chev')}</${tag}>`;
+  }
+  const transfer=t=>line(t.k,company(t.previous)+' → '+company(t.id));
+  const next=s.end?'Итог партии':s.event!==null?'Особое поручение':'К карте';
+  dialog('Итоги · '+month(m.turn),`
+    <div class="totals">
+      <div><b>+${m.gains.length}</b>Взяли</div>
+      <div class="${lost.length?'loss':''}"><b>${lost.length?'−':''}${lost.length}</b>Потеряли</div>
+      <div><b>${m.total} <span>/ ${target(s)}</span></b>Веток у вас</div>
+    </div>
+    ${lost.map(t=>line(t.k,'Вы → '+company(t.id),'lost')).join('')}
+    ${m.stopped.map(t=>line(t.k,'Отбили заявку · '+company(t.id),'held')).join('')}
+    ${m.severed?'<p class="broken"><b>Потеряли связь с сетью · '+m.severed+'</b></p>':''}
+    ${m.restored?'<p><b>Снова в основной сети · '+m.restored+'</b></p>':''}
+    <h3>Ходы соперников${others.length?' · '+others.length:''}</h3>
+    ${others.length?others.slice(0,3).map(transfer).join(''):'<p>Между собой ППК веток не перехватили.</p>'}
+    ${others.length>3?`<details class="moreMoves"><summary>Ещё ${others.length-3} · показать все</summary>${others.slice(3).map(transfer).join('')}</details>`:''}
+    ${risk.length?`<div class="nextRisk">${icon('alert')}<b>Под угрозой в этом ходу · ${risk.length}</b></div>
+      ${risk.map(p=>line(p.k,company(p.id)+(p.reclaim?' · реванш':' · заявка')+(cover(s,p.from)?' · подход защищён':''))).join('')}`:''}
+    <div class="recapFoot"><button class="primary" data-do="proceed">${next}${icon('arrow')}</button></div>`,locked);
+}
 function finish(){
-  close();pass=null;if(!nextTurn(s))return;
-  const lost=s.transfers.filter(m=>m.previous===s.player);
-  play(293,392,494);render();
-  const text=lost.length?'Потеряны ветки — '+lost.map(m=>branches[m.k].name).join(', ')+'.':s.log[0][1];
-  note(s.severed?text+' Отрезано веток — '+s.severed+'. Загляните в сводку.':text);
+  if(!nextTurn(s))return;
+  pass=null;$('notice').hidden=true;
+  play(293,392,494);render(true);
 }
 function endPrompt(){
   const risk=threats(s);
@@ -2938,11 +3111,12 @@ function endPrompt(){
     ${aidReminder()}
     ${s.proposal?'<button class="secondary" data-do="talks">Предложение от «'+houses[s.proposal.from].short+'» истечёт. Ответить →</button>':''}
     ${s.ap?'<p>Неиспользованные действия сгорят. Осталось '+s.ap+'.</p>':''}
-    ${risk.length?'<p>Конкуренты могут забрать ваши ветки. Можно вернуться к карте и вмешаться.</p><div class="list">'+risk.map(planRow).join('')+'</div>':''}
+    ${risk.length?'<p><b>Если закончить ход сейчас, вы потеряете '+branchCount(risk.length)+'.</b> '+(holdingsOf(s).length>=target(s)?'Для победы нужно удержать '+target(s)+' веток.':'Можно вернуться к карте и вмешаться.')+'</p><div class="list">'+risk.map(planRow).join('')+'</div>':''}
     ${risk.length&&(!aidReply(s)||risk.some(p=>p.k===aidReply(s).k))?rescueButton():''}
     <button class="primary" data-do="finish">Завершить ход</button><button class="secondary" data-do="close">Вернуться к карте</button>`);
 }
 const commands={
+  recap,proceed:()=>{if(s.end)outcome();else if(s.event!==null)eventDialog();else close()},
   sendCrew:()=>reply(true,answerAid),refuseAid:()=>reply(false,answerAid),
   talks,relations:()=>relationList(),chooseTarget,accept:()=>reply(true),decline:()=>reply(false),near,frontier:bids,stops,tickets:ticketList,leavePass:()=>selectBranch(s.selected,true),
   close,help,menu,credits,find:search,ranks,company:ranks,alert:reports,report:reports,finish,trip:timetable,
@@ -2954,7 +3128,7 @@ const commands={
   objective:()=>{if(s.order){selectBranch(s.order,true);note(cover(s,s.order)?'Ветка под защитой.':treaty(s,s.owner[s.order])?'Тендер заблокирован договором.':'Выиграйте тендер до конца месяца, чтобы получить 4 млн ₽.')}else note('Следующий заказ — в новом месяце.')},
   new:()=>{draft=s.player;level=s.mode;newGame()},back:outcome,
   start:()=>{pass=null;s=startGame(draft,level);close();rails=false;map.focus(houses[draft].home);render();map.reveal(s.selected);play(330,392,523);note('Заберите соседнюю ветку. За ★ полагается субсидия.')},
-  continue:()=>{const timed=s.end==='time';s.end=null;s.free=true;s.limit=reach(holdingsOf(s));close();if(timed){s.plans=[];finish()}else render()}
+  continue:()=>{const timed=s.end==='time';s.end=null;s.free=true;s.limit=reach(holdingsOf(s));close();if(timed)beginMonth(s);render()}
 };
 for(const id of ['help','menu','audio','rail','political','home','world','plus','minus','find','company','objective','alert','overview','credits'])$(id).onclick=commands[id];
 $('finish').onclick=endPrompt;
