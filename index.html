@@ -114,6 +114,14 @@ main{display:grid;grid-template-columns:minmax(0,1fr) var(--side);min-height:0}
 .crOffered,.crOption span .crAlternative{background:#e0eddd;border-left:3px solid #29715b;color:#13513f;margin:7px 0;padding:7px 9px;font-size:13px}
 .crOffered b{display:block;font-size:15px}
 .crCounter .hint{margin-top:8px}
+.crRetry{display:grid;gap:7px;padding:12px;margin:10px 0;background:#efe7d3;border-radius:8px;font-size:13px;overflow-wrap:anywhere}
+.crRetry .eyebrow{color:#954129}
+.crRetry>strong{margin-top:4px}
+.crRetry [data-retry-key]{display:grid;justify-items:start;justify-content:stretch;text-align:left;gap:4px;padding:9px;background:#fffaf0;border:1px solid #b3b093;border-radius:6px}
+.crRetry [data-retry-key] span{font-size:12px;color:#24564c}
+.crRetry [aria-pressed=true]{background:#daeadb;border-color:#2a6155}
+.crRetry .secondary{margin:0}
+#crNextCounter{color:#1a544b;background:#e2eddb}
 .crReply span.crNeutral{color:#70604c}
 .crMyOffer{padding:11px 12px;margin-top:10px;background:#e1eddb;border:1px solid #abc3a0;border-radius:8px;display:grid;gap:6px;font-size:13px;overflow-wrap:anywhere}
 .crMyOffer .eyebrow,.crForecast{color:#165444;font-weight:700}
@@ -2348,25 +2356,38 @@ function crisisInterest(s,from,id,k,method=0,protection=crisisProtection(s,metho
   const unavailable=!!crisisTypes[c.kind].methods&&method===0&&reserve===0;
   return {id,k:branch,method,fit,joint,trust,memory,local,deal,reserve,hostile,base,defense:defense||null,score,unavailable,yes:!unavailable&&score>=8};
 }
+function crisisRejected(c,id,k,method){
+  return c.calls.some(r=>r.id===id&&r.counter==='declined'&&r.k===k&&r.method===method);
+}
+function crisisRoles(c){
+  return crisisTypes[c.kind].methods?[0,1]:[0];
+}
+// Rebuild alternatives from current ownership and the negotiation history.
+// Each rejection removes exactly one (branch, role) from this finite set.
+function crisisAlternatives(s,from,request,protection=[]){
+  const c=s.crisis,{id,k,method,alternative}=request;
+  if(!holdingsOf(s,id).length||crisisMembers(c).includes(id))return [];
+  const roles=crisisRoles(c);
+  for(const m of roles)protection[m]??=crisisProtection(s,m);
+  return crisisGaps(c).flatMap(key=>roles.filter(m=>
+    !(m===method&&key===k)&&!(alternative?.k===key&&alternative.method===m)&&
+    !crisisRejected(c,id,key,m)).map(m=>crisisInterest(s,from,id,key,m,protection[m])))
+    .filter(r=>r.yes).sort((a,b)=>Number(b.k===k)-Number(a.k===k)||b.score-a.score||b.joint-a.joint);
+}
 function crisisPartners(s,from,k,method){
   const c=s.crisis;
   if(!c||c.counter||!crisisMembers(c).includes(from))return [];
   const gaps=crisisGaps(c);
   if(!gaps.length||(k!=null&&!gaps.includes(k)))return [];
-  const roles=crisisTypes[c.kind].methods?[0,1]:[0];
+  const roles=crisisRoles(c);
   const requested=method??crisisSuggested(c);
   if(!roles.includes(requested))return [];
   const protection=roles.map(m=>crisisProtection(s,m));
   return houses.filter(({id})=>!crisisMembers(c).includes(id)&&!c.calls.some(r=>r.id===id)&&
     holdingsOf(s,id).length).map(({id})=>{
-      const assess=(key,m)=>crisisInterest(s,from,id,key,m,protection[m]);
-      const reply=assess(k,requested);
+      const reply=crisisInterest(s,from,id,k,requested,protection[requested]);
       if(reply.yes)return reply;
-      // Offer the original line first, then a better fit elsewhere in this crisis.
-      const alternatives=gaps.flatMap(key=>roles.filter(m=>m!==requested||key!==reply.k)
-        .map(m=>assess(key,m))).filter(r=>r.yes);
-      const alt=alternatives.sort((a,b)=>Number(b.k===reply.k)-Number(a.k===reply.k)||
-        b.score-a.score||b.joint-a.joint)[0];
+      const alt=crisisAlternatives(s,from,reply,protection)[0];
       return alt?{...reply,alternative:alt}:reply;
     }).sort((a,b)=>Number(b.yes)-Number(a.yes)||Number(!!b.alternative)-Number(!!a.alternative)||b.score-a.score);
 }
@@ -2384,7 +2405,7 @@ function crisisPlayerOffer(s,k,method){
   const c=s.crisis;
   if(!c?.invited||s.end||s.event!==null||!crisisGaps(c).includes(k)||!crisisMethod(c,method))return null;
   const requested=crisisRequest(s);
-  if(k===requested.k&&method===requested.method)return null;
+  if((k===requested.k&&method===requested.method)||crisisRejected(c,s.player,k,method))return null;
   const lead=c.lead,terms=[];
   function add(reason,points){if(points)terms.push({reason,points})}
   function outcome(key,role){
@@ -2421,12 +2442,15 @@ function crisisCounterResult(request,status){
 }
 function answerCrisisCounter(s,accept){
   const c=s.crisis,request=c?.counter;
-  if(!request||s.event!==null||s.end||typeof accept!=='boolean')return false;
-  const {id,k}=request.alternative;
-  if(accept&&(!crisisGaps(c).includes(k)||!holdingsOf(s,id).length||
-    crisisMembers(c).includes(id)||c.calls.some(r=>r.id===id)))return false;
+  if(!request||s.event!==null||s.end||![true,false,'next'].includes(accept))return false;
+  const {id,k,method}=request.alternative;
+  if(accept===true&&(!crisisGaps(c).includes(k)||!holdingsOf(s,id).length||
+    crisisMembers(c).includes(id)||crisisRejected(c,id,k,method)))return false;
+  const next=accept==='next'&&crisisAlternatives(s,s.player,request)[0];
+  if(accept==='next'&&!next)return false;
   delete c.counter;
-  crisisReply(s,s.player,crisisCounterResult(request,accept?'accepted':'declined'),k);
+  crisisReply(s,s.player,crisisCounterResult(request,accept===true?'accepted':'declined'),k);
+  if(next)c.counter={...request,alternative:next};
   return true;
 }
 function crisisReply(s,from,reply,k){
@@ -2469,22 +2493,29 @@ function crisisTalks(s,retry=null){
     retry=null;
     if(!request)return;
     c.attempts++;
-    let reply=request;
-    if(request.alternative){
-      // Hold out for the combined service only if another willing operator
-      // can still supply it within the remaining calls.
-      const wait=request.joint&&!request.alternative.joint&&!request.alternative.defense&&
-        c.attempts<c.keys.length&&options.some(r=>r.yes&&r.joint);
-      reply=crisisCounterResult(request,wait?'declined':'accepted');
+    if(!request.alternative){
+      crisisReply(s,from,request,request.k);
+      if(request.yes)return;
+      continue;
     }
-    crisisReply(s,from,reply,reply.k);
-    if(reply.yes)return;
+    const backup=c.attempts<c.keys.length&&options.some(r=>r.yes&&r.joint);
+    const alternatives=[request.alternative,...crisisAlternatives(s,from,request)];
+    for(const alternative of alternatives){
+      // Keep looking for the combined service unless the new task protects
+      // either operator's network or directly serves the requester's line.
+      const protects=alternative.defense||s.owner[alternative.k]===from||
+        crisisProtection(s,alternative.method).some(t=>t.id===from&&t.from===alternative.k);
+      const wait=backup&&request.joint&&!alternative.joint&&!protects;
+      const reply=crisisCounterResult({...request,alternative},wait?'declined':'accepted');
+      crisisReply(s,from,reply,reply.k);
+      if(reply.yes)return;
+    }
   }
 }
 function crisisJoinReason(s,method=0){
   const c=s.crisis;
   if(!c||s.end||s.event!==null||!crisisGaps(c).length||crisisMembers(c).includes(s.player)||
-     c.calls.some(t=>t.id===s.player))return 'Участие недоступно';
+     (!c.invited&&c.calls.some(t=>t.id===s.player)))return 'Участие недоступно';
   const action=crisisMethod(c,method);
   if(!action)return 'Способ помощи недоступен';
   const {cost}=action;
@@ -2492,12 +2523,10 @@ function crisisJoinReason(s,method=0){
 }
 function joinCrisis(s,k,method=0){
   const c=s.crisis;
-  if(crisisJoinReason(s,method)||!crisisGaps(c).includes(k))return false;
+  if(crisisJoinReason(s,method)||!crisisGaps(c).includes(k)||crisisRejected(c,s.player,k,method))return false;
   const offer=crisisPlayerOffer(s,k,method);
   if(offer&&!offer.yes){
-    c.invited=false;
     crisisReply(s,c.lead,{id:s.player,method,...offer,counter:'declined'},k);
-    crisisTalks(s,offer);
     return true;
   }
   const {cost,resource}=crisisMethod(c,method);
@@ -2506,7 +2535,9 @@ function joinCrisis(s,k,method=0){
     crisisAssign(s,s.player,k,method);
     record(s,'Вы создали штаб · '+branches[k].name+' · '+resource+'.');
   }else{
-    crisisReply(s,c.lead,{id:s.player,yes:true,method,...(offer?{...offer,counter:'accepted'}:{})},k);
+    const resumed=c.invited&&c.calls.some(r=>r.id===s.player);
+    crisisReply(s,c.lead,{id:s.player,yes:true,method,...(offer?{...offer,counter:'accepted'}:
+      resumed?{original:true}:{})},k);
   }
   c.invited=false;
   return true;
@@ -2515,6 +2546,12 @@ function declineCrisis(s){
   const c=s.crisis;
   if(!c?.invited||s.event!==null||s.end)return false;
   c.invited=false;
+  const last=c.calls.findLast(r=>r.id===s.player&&r.counter==='declined');
+  if(last){
+    record(s,'Штаб · Переговоры с «'+houses[c.lead].short+'» завершены без соглашения.');
+    crisisTalks(s,last);
+    return true;
+  }
   const {method,k}=crisisRequest(s);
   crisisReply(s,c.lead,{id:s.player,yes:false,method},k);
   crisisTalks(s);
@@ -4212,6 +4249,8 @@ function crisisTask(c,r){
 }
 function crisisCounterCard(c){
   const request=c.counter,offer=request.alternative;
+  const round=1+c.calls.filter(r=>r.id===offer.id&&r.counter==='declined').length;
+  const next=crisisAlternatives(s,s.player,request)[0];
   const joint=crisisCombo(c,offer.k,offer.method),type=crisisTypes[c.kind];
   const covered=crisisCovered(c)+1+Number(!!joint?.extra);
   const reason=request.unavailable?'Нет свободного денежного резерва':
@@ -4219,7 +4258,7 @@ function crisisCounterCard(c){
   const effect=joint?type.joint+' · '+crisisJointText(c,joint):
     !c.joint&&request.joint&&covered<c.keys.length?'Для общего эффекта ещё нужно '+crisisMethod(c,request.method).resource.toLowerCase()+'.':'';
   return `<section class="crCounter" aria-label="Встречное предложение">
-    <div class="eyebrow">Встречное предложение</div>
+    <div class="eyebrow">Встречное предложение · ${round}</div>
     <strong>${swatch(houses[offer.id])}${houses[offer.id].name}</strong>
     <div class="crAsked">Просили · ${crisisTask(c,request)}<br>${reason}.</div>
     <div class="crOffered">Предлагают · ${scoreText(offer.score)}<b>${crisisTask(c,offer)}</b>
@@ -4227,8 +4266,11 @@ function crisisCounterCard(c){
     <div>Помощь получат <b>${covered} из ${c.keys.length}</b> веток. ${effect}
       ${offer.k!==request.k&&joint?.extra!==request.k?'На исходной ветке всё ещё нужна помощь.':''}</div>
     <button class="primary" id="crAcceptCounter">Принять замену · отношение +6</button>
-    <button class="secondary" id="crDeclineCounter">Отклонить и выбрать другую ППК</button>
-    <div class="hint">До конца хода. Отказ или пропуск без штрафа. Повторно позвать эту ППК не получится.</div>
+    ${next?`<button class="secondary" id="crNextCounter">Отклонить и обсудить другой вариант</button>
+      <div class="hint">Следующее предложение · ${crisisTask(c,next)}</div>`:
+      '<div class="hint">Других вариантов у этой ППК нет.</div>'}
+    <button class="secondary" id="crDeclineCounter">Завершить переговоры</button>
+    <div class="hint">До конца хода. Выйти можно без штрафа. Повторно позвать эту ППК не получится.</div>
   </section>`;
 }
 function crisisOfferTerms(r){
@@ -4245,12 +4287,37 @@ function crisisMyOffer(c,offer,k,method){
     <button id="crOriginal">Вернуться к просьбе ППК</button>
   </section>`;
 }
+function crisisRetryChoices(c,previous,target,method){
+  const original=crisisRequest(s);
+  const choices=crisisGaps(c).flatMap(k=>crisisRoles(c).map(m=>{
+    const offer=crisisPlayerOffer(s,k,m);
+    if(!offer)return null;
+    return {k,method:m,offer,reason:crisisJoinReason(s,m)};
+  })).filter(Boolean).sort((a,b)=>Number(!!a.reason)-Number(!!b.reason)||b.offer.score-a.offer.score);
+  const row=task=>{
+    const {k,method:m,offer}=task;
+    const {cost}=crisisMethod(c,m);
+    const status=task.reason||(offer?(offer.yes?'Согласятся':'Откажут')+' · '+scoreText(offer.score):'Исходная просьба');
+    return `<button data-retry-key="${k}" data-retry-method="${m}" aria-pressed="${target===k&&method===m}">
+      <b>${crisisTask(c,task)}</b><span>${status} · ${cost?cost+' млн ₽':'1 действие'}</span></button>`;
+  };
+  return `<div class="crRetry">
+    <div class="eyebrow">Продолжить переговоры</div>
+    <div>Отклонили · ${crisisTask(c,previous)}</div>
+    <div class="crTerms">${crisisOfferTerms(previous)}</div>
+    <strong>${choices.length?'Выберите другой вариант':'Осталась исходная просьба'}</strong>
+    ${choices.map(row).join('')}${row({...original,reason:crisisJoinReason(s,original.method)})}
+    <button class="secondary" id="crStopTalks">Выйти без штрафа</button>
+  </div>`;
+}
 function crisisRecord(c){
   const outcomes={accepted:'Замену приняли',declined:'Замену отклонили',expired:'Предложение истекло'};
   return [...c.calls].reverse().map(r=>`<div class="crReply"><b>${houses[r.from].short} → ${houses[r.id].short}</b>
-    <span class="${r.yes?'':r.counter?'crNeutral':'crNo'}">${outcomes[r.counter]||(r.yes?'Согласие':'Отказ')} · ${scoreText(r.before)} → ${scoreText(r.after)}</span>
+    <span class="${r.yes?'':r.counter?'crNeutral':'crNo'}">${r.original?'Вернулись к исходной просьбе':outcomes[r.counter]||(r.yes?'Согласие':'Отказ')} · ${scoreText(r.before)} → ${scoreText(r.after)}</span>
     ${r.requested?`<div>Просили · ${crisisTask(c,r.requested)}${r.requested.unavailable?' · нет резерва':''}</div>`:''}
-    <div>${r.counter?'Предложили · '+crisisTask(c,r):esc(branches[r.k].name)+crisisMethodText(c,r)}${r.unavailable?' · нет резерва':r.score!=null?' · оценка '+scoreText(r.score)+' из нужных 8':''}</div>
+    <div>${r.counter?'Предложили · '+crisisTask(c,r):esc(branches[r.k].name)+crisisMethodText(c,r)}${r.unavailable?' · нет резерва':r.score!=null?' · '+(r.terms?'оценка штаба':'готовность исполнителя')+' '+scoreText(r.score)+' при пороге +8':''}</div>
+    ${r.counter==='declined'&&r.from!==s.player&&r.id!==s.player&&r.requested?.joint&&!r.joint?
+      `<div>Штаб ищет партнёра для совместной работы · ${crisisTypes[c.kind].joint}.</div>`:''}
     ${r.terms?`<div class="crTerms">${crisisOfferTerms(r)}</div>`:''}
     ${crisisDefenseText(r,true)}</div>`).join('');
 }
@@ -4277,20 +4344,23 @@ function crisisPanel(k=null,choice=null){
   if(!c||s.end||s.event!==null)return;
   const type=crisisTypes[c.kind],stage=s.turn-c.start,gaps=crisisGaps(c);
   const joined=crisisMembers(c).includes(s.player);
-  const response=c.calls.find(t=>t.id===s.player);
-  const refused=response&&!response.yes;
+  const response=c.calls.findLast(t=>t.id===s.player);
+  const retry=c.invited&&response?.counter==='declined';
+  const refused=response&&!response.yes&&!retry;
   const request=c.invited?crisisRequest(s):null;
   let method=choice??request?.method??crisisSuggested(c);
   if(!request&&choice==null&&type.methods&&!joined&&crisisJoinReason(s,method)&&!crisisJoinReason(s,1-method))method=1-method;
-  const action=crisisMethod(c,method),reason=crisisJoinReason(s,method);
+  const action=crisisMethod(c,method);
   const tag=id=>id===s.player?'Вы':houses[id].short;
   const risk=crisisForecast(s),protection=crisisProtection(s,method);
   const target=gaps.includes(k)?k:request?.k??crisisPriority(s,gaps,s.player,protection);
+  const reason=crisisRejected(c,s.player,target,method)?'Этот вариант уже отклонили. Измените задачу или ветку.':crisisJoinReason(s,method);
   const candidates=crisisPartners(s,s.player,target,method);
   const phase=stage?'Кризис · месяц '+stage+' из 2':'Предупреждение · один ход';
   const offer=crisisPlayerOffer(s,target,method);
   const canChange=request&&(type.methods||gaps.length>1);
   const intro=c.counter?'«'+tag(c.counter.id)+'» ждёт вашего ответа.':
+    retry?'«'+tag(c.lead)+'» отклонила замену. До конца хода можно продолжить переговоры. Расходов и штрафа нет.':
     c.invited?'«'+tag(c.lead)+'» зовёт вас в штаб. Просьба · '+crisisTask(c,request)+'.'+
       (canChange?' Выберите другую задачу или ветку для встречного предложения.':''):
     response?.terms?'«'+tag(c.lead)+'» '+(response.yes?'приняла вашу замену. Отношение +6.':'отклонила замену. Расходов и штрафа нет. Штаб продолжил поиск.') :
@@ -4324,6 +4394,7 @@ function crisisPanel(k=null,choice=null){
       <div class="crOutlook">${crisisOutlook(c,stage,risk)}</div>
     </div>
     ${c.counter?crisisCounterCard(c):''}
+    ${retry?crisisRetryChoices(c,response,target,method):''}
     <p>${type.story}
       ${type.effect} ${stage?'<b>Сейчас · '+crisisStatus(crisisImpact(s))+'</b>':'В этом месяце потерь нет.'}</p>
     ${risk.length?`<div class="hint">${stage?'Жёлтый пунктир и треугольники показывают прогноз.':'В жёлтых строках — предварительный прогноз на случай, если помощь не придёт.'} Выберите ветку над жёлтой строкой. Её соседям может быть выгодно помочь.</div>`:''}
@@ -4331,10 +4402,10 @@ function crisisPanel(k=null,choice=null){
     ${c.counter?'':crisisMethods(c,target,method,joined,participate)}
     <div class="hint">Слева владелец, справа участник, который помогает до конца кризиса. На всех затронутых ветках между участниками действует перемирие.</div>
     ${offer?crisisMyOffer(c,offer,target,method):''}
-    ${participate?`<button id="crJoin" class="primary" ${reason?'disabled':''}>${offer?'Предложить замену':!c.team.length?'Создать штаб':action.resource} · ${action.unit||(action.cost?action.cost+' млн ₽':'1 действие')}</button>
+    ${participate?`<button id="crJoin" class="primary" ${reason?'disabled':''}>${offer?'Предложить замену':!c.team.length?'Создать штаб':retry&&!reason?'Выполнить просьбу':action.resource} · ${action.unit||(action.cost?action.cost+' млн ₽':'1 действие')}</button>
       ${reason?'<p class="broken">'+reason+'</p>':''}
-      ${offer?'<p class="hint">Оплата только при согласии. Если ППК откажет, она продолжит поиск без вас. Отношения не изменятся.</p>':''}
-      ${c.invited?`<button class="secondary" id="crRefuse">Отказаться · отношение −4</button>
+      ${offer?'<p class="hint">Оплата только при согласии. После отказа можно обсудить другую задачу без штрафа.</p>':''}
+      ${retry?'<button class="secondary" id="crRefuse">Завершить без штрафа</button>':c.invited?`<button class="secondary" id="crRefuse">Отказаться · отношение −4</button>
         <p class="hint">Согласие улучшит отношение просителя на 6. Можно не отвечать до конца хода без штрафа.</p>`:''}`:''}
     ${joined&&target&&!c.counter?`<div class="crPartners"><b>Кого попросить</b> · ${esc(branches[target].name)}${type.methods?' · '+action.resource:''}
       <p class="hint">Для согласия нужно от +8. По одной бесплатной просьбе к каждой ППК. За помощь отношение +6, за полный отказ −4. Встречное предложение можно отклонить без штрафа.</p>
@@ -4349,7 +4420,7 @@ function crisisPanel(k=null,choice=null){
     <details class="crHistory"><summary>Последствия и историческая справка</summary>
       <p>Диспетчер сравнивает прогноз с помощью и без неё. Если помощь уменьшает число его веток под угрозой, готовность растёт на 56 при предупреждении и на 72 в первый месяц перебоев. Ради своих пассажиров ППК может помочь даже противнику.</p>
       <p>Каждая ППК отвечает за одну ветку до конца кризиса. Помощь сохраняется при смене владельца. Потери рассчитываются после торгов.</p>
-      <p>Если партнёр не согласен, он может предложить другую задачу или ветку. До конца хода решите, принимать ли замену. Отказаться от неё можно без потери отношений. Переговоры с этой ППК на этом закончатся.</p>
+      <p>До конца хода можно обсудить несколько замен с одной ППК. Каждую пару «ветка и задача» можно предложить один раз. Если замену отклонили, предложите другую, вернитесь к исходной просьбе или завершите переговоры без штрафа.</p>
       ${type.methods?`<p>${type.methods[0].resource} или ${type.methods[1].resource.toLowerCase()}? При резерве от 8 ППК предпочитает первый вариант, при меньшем — второй. При нулевом резерве первый вариант недоступен. Подходящий способ даёт +8, другой −8. За дополнение работы партнёра ещё +10. ${type.benefit}</p>`:''}
       <p>После первого месяца перебои могут затронуть ещё две соседние ветки, по одной от каждого участка без помощи. Первыми под угрозой оказываются направления с наибольшим числом рейсов. Если договориться обо всех ветках заранее, кризис закончится раньше.</p>
       <p>${c.kind==='finds'?'Поиски не останавливают рейсы. Единые билеты действуют, торги идут как обычно. Предметы взяты из архива, заявки вымышлены. Примеры поездов и время взяты из расписания tutu.ru.':'Единый билет через ветку без помощи не приносит дохода. Конкурент с такой веткой пропускает следующие торги.'} Владение не меняется автоматически. Помогать могут даже стороны конфликта, но их готовность ниже на 14.</p>
@@ -4368,6 +4439,10 @@ function crisisPanel(k=null,choice=null){
   }
   pane.querySelectorAll('[data-cr-key]').forEach(b=>b.onclick=()=>select(b.dataset.crKey,method,'[data-cr-key][aria-pressed=true]'));
   pane.querySelectorAll('[data-cr-method]').forEach(b=>b.onclick=()=>select(target,+b.dataset.crMethod,'[data-cr-method][aria-pressed=true]'));
+  pane.querySelectorAll('[data-retry-key]').forEach(b=>b.onclick=()=>{
+    crisisPanel(b.dataset.retryKey,+b.dataset.retryMethod);
+    modal.querySelector('.crMyOffer,#crJoin').scrollIntoView({block:'center'});
+  });
   pane.querySelectorAll('[data-cr-invite]').forEach(b=>b.onclick=()=>{
     const id=+b.dataset.crInvite;
     if(inviteCrisis(s,id,target,method)){
@@ -4380,6 +4455,7 @@ function crisisPanel(k=null,choice=null){
     function answer(yes){
       if(!answerCrisisCounter(s,yes))return;
       render();
+      if(c.counter){crisisPanel();return}
       if(crisisGaps(c).includes(request.k)){
         crisisPanel(request.k,request.method);
         modal.querySelector('.crPartners')?.scrollIntoView({block:'start'});
@@ -4389,11 +4465,13 @@ function crisisPanel(k=null,choice=null){
       }
     }
     $('crAcceptCounter').onclick=()=>answer(true);
+    if($('crNextCounter'))$('crNextCounter').onclick=()=>answer('next');
     $('crDeclineCounter').onclick=()=>answer(false);
   }
   if($('crOriginal'))$('crOriginal').onclick=()=>select(request.k,request.method,'#crJoin');
   if($('crJoin'))$('crJoin').onclick=()=>{if(joinCrisis(s,target,method))refresh()};
   if($('crRefuse'))$('crRefuse').onclick=()=>{if(declineCrisis(s))refresh()};
+  if($('crStopTalks'))$('crStopTalks').onclick=$('crRefuse').onclick;
 }
 
 </script>
