@@ -691,6 +691,88 @@ dialog:has(.smokeGame){max-height:95dvh}
   #objective{max-width:none;overflow:hidden}
   footer{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto}
 }
+.sgMenu{background:#f8e6bb;border-color:#c59e5a}
+.sgLibrary{display:grid;gap:8px}
+.sgCover{display:grid;grid-template-columns:30% 1fr;text-align:left;border-radius:8px;background:#f1e8d2;overflow:hidden;gap:12px;width:100%}
+.sgCover .sgArt{height:100%;min-height:94px;width:100%;border-radius:0}
+.sgCover>span:last-child{font-size:13px;line-height:1.25;padding:10px 9px 10px 0}
+.sgCover em{display:block;color:#89442c;font-size:11px;font-style:normal}
+.sgCover b{display:block;font:700 19px/1.2 Georgia,serif;margin:2px 0}
+.sgCover strong{color:#116557;display:block;padding-top:4px}
+.sgArt{width:100%;border-radius:8px}
+#sheet .sgGame .dnRules{gap:9px}
+.sgContext,.sgNext,.sgQuote,.sgResult{background:#f2e8cd;padding:8px 10px;margin:7px 0;font-size:13px;border-radius:5px}
+.sgNext,.sgResult{background:#dceadf;color:#175046;font-weight:650;text-align:center}
+.sgActions{display:flex;gap:8px}
+.sgActions button{flex:1;line-height:1.15}
+.sgBad{color:#a92d1b;font-weight:700}
+.sgGame .dnAction{font-weight:650}
+.sgGame .dnInfo summary{padding:9px 2px}
+.sgGame .dnInfo[open]{padding-bottom:9px}
+.sgTable{border-collapse:collapse;width:100%;text-align:center;font-size:13px}
+.sgTable th,.sgTable td{padding:4px 1px}
+.sgTable th{font-size:12px}
+.sgTable tr:nth-child(even){background:#8c93741c}
+.sgTable .sgNow{background:#eadbb5;font-weight:bold}
+.sgCoast{background:#273955;border-radius:8px;overflow:hidden;color:#fff8e7}
+.sgFleet,.sgSide>div:first-child,.sgSign{display:flex;gap:4px;align-items:center;justify-content:space-between}
+.sgFleet{background:#162e3c;padding:9px 11px;font-size:13px}
+.sgFleet b{color:#ffcf94}
+.sgOrder{display:grid;grid-template-columns:1fr 44px 32px 44px;align-items:center;border-bottom:1px solid var(--edge);padding:6px 0;text-align:center}
+.sgOrder button{height:42px;font-size:24px;font-weight:bold;border-radius:6px;background:#1c4943;color:#fff8e7}
+.sgOrder button:disabled{background:#eee6d6;color:#716858}
+.sgOrder div{text-align:left}
+.sgOrder span{display:block;font-size:12px;color:#645f56}
+.sgRail{animation:sgMove 1.1s linear infinite}
+@keyframes sgMove{to{stroke-dashoffset:-43}}
+.sgStation{background:#1c3a42;border-radius:9px;color:#fff5dc;overflow:hidden}
+.sgSign{padding:8px 11px;background:#142d37;font-size:11px;color:#fff7df;gap:9px}
+.sgSign b{background:#ed9972;color:#152e37;padding:4px;font-size:17px;border-radius:4px}
+.sgSign strong{display:block;font-size:15px;line-height:1.1}
+.sgSign time{font:700 21px monospace;color:#ffce7d;margin-left:auto}
+.sgSide{padding:9px 11px;font-size:13px}
+.sgSide b{color:#87e2bd}
+.sgSide.side1 b{color:#ffbf7c}
+.sgPeople{display:flex;gap:3px;flex-wrap:wrap;min-height:24px;align-content:start;margin-top:6px}
+.sgPeople i{background:currentColor;color:#87e2bd;width:5px;height:6px;border-radius:3px 3px 1px 1px;margin-top:4px;position:relative}
+.sgPeople i:before{content:"";width:4px;height:4px;border-radius:50%;background:currentColor;position:absolute;top:-4px;left:.5px}
+.side1 i{color:#ffbf7c}
+.sgPeople i.stranded{color:#fa7d72}
+.sgGates{display:grid;grid-template-columns:repeat(5,1fr);padding:9px 12px;gap:9px;background:repeating-linear-gradient(90deg,#7d9994 0 30px,#77948e 30px 31px)}
+.sgGates button{min-height:62px;display:grid;gap:1px;justify-items:center;border-radius:8px;color:#87e2bd;background:#18333a;border:3px solid #cad6bf;box-shadow:0 4px #3e6362;font-size:13px;font-weight:700}
+.sgGates button.exit{color:#ffbf7c}
+.sgGates svg{width:29px;stroke:currentColor;fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.sgGates .exit svg{transform:rotate(180deg)}
+.sgTimer{height:4px;background:#ddd0ba;margin:4px 0}
+.sgTimer i{display:block;background:#c75431;height:100%}
+.sgDepartures{background:#1c3940;color:#fff4d4;font-size:13px;padding:7px 8px;border-radius:7px}
+.sgDepartures>div{font-weight:650;margin:0 0 5px 4px}
+.sgDepartures th,.sgDepartures td:nth-child(2){color:#ffca74}
+.sgDepartures .sgNow{background:#396759}
+.sgDepartures span{font-size:11px;color:#dce5d8;margin-left:4px}
+.sgQuote{min-height:73px;border-left:3px solid #aa5734;font:15px/1.25 Georgia,serif}
+.sgGrid{display:grid;grid-template-columns:minmax(77px,1.6fr) repeat(var(--cols),minmax(0,1fr));gap:3px;text-align:center;font-size:12px;align-items:center}
+.sgGrid button{min-height:39px;border-radius:5px;background:#eee4ce;font-size:18px;line-height:1.12}
+.sgGrid [data-item]{font-size:12px;font-weight:650}
+.sgGrid .reading{background:#ffdda5}
+.sgGrid button[aria-pressed=true]{background:#20564d;color:white}
+.sgGrid button[data-item][aria-pressed=true]{background:#974427}
+#sgHint{margin-bottom:7px}
+@media(max-width:375px){
+ .sgLibrary{gap:6px}
+ .sgCover{gap:8px;grid-template-columns:25% 1fr}
+ .sgCover>span:last-child,.sgContext,.sgNext,.sgSide,.sgFleet{font-size:12px}
+ .sgOrder{grid-template-columns:1fr 40px 24px 40px}
+ .sgGates{gap:5px;padding:7px}
+ .sgQuote{font-size:14px;min-height:76px}
+ .sgTable th,.sgGrid,.sgGrid [data-item]{font-size:11px}
+ .sgGrid{gap:2px}
+ .sgTable{font-size:12px}
+ .sgSign strong{font-size:13px}
+ .sgSign time{font-size:17px}
+ .sgGame .dnBar{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){.sgRail{animation:none}}
 </style>
 </head>
 <body>
@@ -2951,6 +3033,7 @@ function smokeCampaign(){
         <p>${won?'Движение сохранено. Какой ценой далась каждая смена, видно в журнале.':'Проверьте обход через Орехово-Зуево. Важно, на какой ветке бригада останется к началу следующей смены.'}</p>
         ${pressText(archiveById.get('tula'))}
         <button class="primary" data-again>Сыграть ещё раз</button>
+        <button class="secondary" data-do="campaigns">Все кампании</button>
         <button class="secondary" data-do="close">Вернуться в основную партию</button></div>`);
       $('sheet').querySelector('[data-again]').onclick=()=>{log=[];saveShift();redraw()};
       return;
@@ -2970,6 +3053,7 @@ function smokeCampaign(){
         <p>За смену каждый из пяти пунктов со связью до Реутова или Люберец даёт одно очко. Цель — набрать ${smokeGoal} за пять смен.</p>
         <p>Отправьте одну бригаду. Она открывает участок на две смены. Раз за кампанию можно одновременно послать вторую. Ищите обходы по кольцу.</p>
         <p>Даты и сводки взяты из архива. Схема упрощена по данным игры. Закрытия, бригады и очки вымышлены. Кампания сохраняется отдельно.</p>
+        <button class="secondary" data-do="campaigns">Все кампании</button>
       </details>
       <div class="forecast"><b>В игре · на связи ${plan.score} из 5</b> <span>${reserve?picks.length===2?'Резерв в деле':'Резерв × 1':'Резерв потрачен'}</span></div>
       ${dispatchDiagram(plan,picks)}
@@ -3207,7 +3291,7 @@ function dnoCampaign(){
       ${rules}
       <button class="primary" id="dnStart">Принять смену ${icon('arrow')}</button>
       <div class="dnFine">Отдельное сохранение · 7 игровых дней</div>
-      ${history}${warning()}`);
+      ${history}${warning()}<button class="secondary" data-do="campaigns">Все кампании</button>`);
     $('dnStart').onclick=()=>{save();draw()};
   }
   function journal(week){
@@ -3232,6 +3316,7 @@ function dnoCampaign(){
         'На севере и юге одна пара может выручить сразу несколько станций. Сравните, сколько заявок добавит доплата сегодня и завтра.'}</p>
       ${journal(week)}${history}${warning()}
       <button class="primary" id="dnAgain">Сыграть ещё раз</button>
+      <button class="secondary" data-do="campaigns">Все кампании</button>
       <button class="secondary" data-do="close">Вернуться в основную партию</button>`);
     $('dnAgain').onclick=restart;
   }
@@ -3298,7 +3383,8 @@ function dnoCampaign(){
       ${warning()}
       ${timetable(day,plan)}${journal(week)}
       <details class="dnInfo"><summary>Условия заказа</summary>${rules}
-        <button class="secondary" id="dnReset">Начать неделю заново</button></details>${history}
+        <button class="secondary" id="dnReset">Начать неделю заново</button>
+        <button class="secondary" data-do="campaigns">Все кампании</button></details>${history}
       <div class="dnAction" aria-live="polite">
         ${notes.length?'<div class="dnWarning">'+notes.join(' · ')+'</div>':''}
         <div>${plan.cost?'Заказ с доплатой':pairs.length<2?'Выбрано пар · '+pairs.length+' из 2':after?'Можно добавить пару за доплату':'Доплаты закончились'}</div>
@@ -3326,6 +3412,503 @@ function dnoCampaign(){
     };
   }
   if(started)draw();else intro();
+}
+
+</script>
+<script>
+// Archive campaigns. Use service on the first day in RF, in Moscow time.
+// The source snapshot is contemporary. Crowds and witness statements are fictional.
+const shiftCache=new Map();
+function shiftTrain(station,number){
+  const key=station+'@'+number;
+  if(!shiftCache.has(key)){
+    const trip=RF.trips.find(([n,,,p,,,,days])=>n===number&&(days&1)&&p.some(t=>t[0]===station));
+    const path=trip[3],stops=path.slice(path.findIndex(t=>t[0]===station));
+    shiftCache.set(key,{number,departure:stops[0][2],end:stops.at(-1)[0],
+      arrival:id=>stops.find(t=>t[0]===id)?.[1]});
+  }
+  return shiftCache.get(key);
+}
+
+// Sochi. Each order draws from one shared fleet. 12 minutes for both turns,
+// then round up to the next half-hour. Empty positioning is abstracted away.
+const sochiCrowds=[[3,6],[3,4],[2,4],[6,0],[2,1],[9,1],[4,3],[3,0],[1,0]];
+const sochiGoal=22,sochiFleet=6,sochiCapacity=5;
+function sochiLines(){
+  return [[647,'Парк','6370','6363'],[651,'Горы','6110','6107']].map(([id,name,out,back])=>{
+    const train=shiftTrain(id,out),returnTrain=shiftTrain(391,back);
+    const there=train.arrival(391)-train.departure,home=returnTrain.arrival(id)-returnTrain.departure;
+    return {id,name,out,back,there,home,rounds:Math.ceil((there+home+12)/30)};
+  });
+}
+const sochiTime=i=>18*60+i*30;
+const sochiStart=()=>({turn:0,busy:[],left:[0,0],wait:0,sent:0});
+function sochiMove(state,order,lines=sochiLines()){
+  const {turn,busy}=state,arrivals=sochiCrowds[turn];
+  if(!arrivals||!Array.isArray(order)||order.length!==2)return null;
+  const count=order[0]+order[1],queue=arrivals.map((v,j)=>v+state.left[j]);
+  if(count>2||count+busy.length>sochiFleet||
+    !order.every((v,j)=>Number.isInteger(v)&&v>=0&&v<=Math.ceil(queue[j]/sochiCapacity)))return null;
+  const left=queue.map((v,j)=>Math.max(0,v-order[j]*sochiCapacity));
+  const still=left[0]+left[1],wait=state.wait+still,sent=state.sent+queue[0]+queue[1]-still;
+  const departures=order.flatMap((v,j)=>Array(v).fill(turn+lines[j].rounds));
+  const next=busy.concat(departures).filter(n=>n>turn+1).sort((a,b)=>a-b);
+  return {turn:turn+1,busy:next,queue,left,wait,sent,won:turn+1===sochiCrowds.length&&!still&&wait<=sochiGoal};
+}
+
+// Tushinskaya. Masks identify individual gates. Reversing a lane takes half
+// the interval. The actual train list is read from the timetable, in order.
+const gateFlows=[[34,11],[32,12],[20,24],[8,36],[14,34],[17,29],[37,7],[41,6],
+  [29,16],[18,32],[10,39],[11,36],[29,14],[36,8],[22,14],[12,11]];
+const gateLimit=24,gateCount=5;
+function gateTrains(){
+  // Some numbers are reused in the opposite direction later the same day.
+  return RF.trips.flatMap(([number,,,path,,,,days])=>{
+    if(!(days&1))return [];
+    const stop=path.find(([id,,t])=>id===6949&&t>=451&&t<=496);
+    return stop?[{number,departure:stop[2],end:path.at(-1)[0]}]:[];
+  }).sort((a,b)=>a.departure-b.departure);
+}
+const gateStart=()=>({turn:0,left:[0,0],mask:3,peak:0,passed:0});
+function gateMove(state,mask){
+  const {turn}=state,flow=gateFlows[turn];
+  if(!flow||!Number.isInteger(mask)||mask<0||mask>=1<<gateCount)return null;
+  const queue=flow.map((v,i)=>v+state.left[i]),capacity=[0,0];
+  for(let i=0;i<gateCount;i++){
+    const bit=1<<i;
+    capacity[mask&bit?0:1]+=(mask^state.mask)&bit?5:10;
+  }
+  const left=queue.map((v,i)=>Math.max(0,v-capacity[i]));
+  const still=left[0]+left[1],peak=Math.max(state.peak,still);
+  return {turn:turn+1,mask,queue,capacity,left,peak,
+    passed:state.passed+queue[0]+queue[1]-still,
+    won:turn+1===gateFlows.length&&peak<=gateLimit&&!still};
+}
+
+// Lost property. One item per train. Each clue is also a testable constraint
+// on a permutation of the timetable. The solution is derived, never saved.
+const lostCases=[
+  {title:'Три литра у окна',station:8565,stops:[9075,9205],numbers:['7104','6504','6406'],items:[
+    ['Помидоры','Банка доехала до Быкова. Там я вышла, а она, видимо, решила остаться.',([a])=>a.arrival(9075)!=null],
+    ['Лошадка','Сын всю дорогу скакал по вагону. Точно помню остановку в Раменском.',([,b])=>b.arrival(9205)!=null],
+    ['Мотошлем','Мы провожали мальчишку с лошадкой. Через три минуты после его поезда с Казанского ушёл мой.',([,b,c])=>c.departure-b.departure===3]
+  ]},
+  {title:'Два голоса в эфире',station:291,stops:[7157,763,1176],numbers:['6971','6211','7115','6213'],items:[
+    ['Тубус','В Филях двери открылись. А до Одинцова этот поезд вообще не идёт.',([a])=>a.arrival(7157)!=null&&a.arrival(1176)==null],
+    ['Две рации','Пока одна рация ловила другую, мы пропустили поезд с куклами. Наш ушёл с Белорусского ровно на три минуты позже.',([,b,c])=>b.departure-c.departure===3],
+    ['Куклы','Обе в одинаковых пальто. Я вышла в Одинцове, до четверти шестого ещё было время.',([,,c])=>c.arrival(1176)<1035],
+    ['Палатка','На Сетуни была остановка. Тогда я ещё помнил, что еду в поход.',([,,,d])=>d.arrival(763)!=null]
+  ]},
+  {title:'Дед Мороз без бороды',station:6463,stops:[6543,6619],numbers:['6936','6938','6222','7248','6224'],items:[
+    ['Самовар','До Дмитрова добрался без пересадок. Чаю так и не попил.',([a])=>a.arrival(6619)!=null],
+    ['Щит','Рыцарь с щитом сел в электричку через пять минут после отправления поезда с бородами.',([,b,,d])=>b.departure-d.departure===5],
+    ['Мольберт','В Лобню приехал до шести вечера. Хотел успеть написать закат по памяти.',([,,c])=>c.arrival(6543)<1080],
+    ['Бороды','Целый пакет бород Деда Мороза. В 17:15 я ещё ждал свою электричку на Савёловском.',([,,,d])=>d.departure>1035],
+    ['Рюкзак','Хозяин самовара уехал с Савёловского ровно на десять минут раньше меня.',([a,,,,e])=>e.departure-a.departure===10]
+  ]}
+];
+function lostPuzzle(index){
+  const file=lostCases[index],trains=file.numbers.map(n=>shiftTrain(file.station,n)),solutions=[];
+  function visit(row){
+    if(row.length===trains.length){
+      const order=row.map(i=>trains[i]);
+      if(file.items.every(([,,test])=>test(order)))solutions.push(row);
+      return;
+    }
+    trains.forEach((_,i)=>{if(!row.includes(i))visit([...row,i])});
+  }
+  visit([]);
+  if(solutions.length!==1)throw Error('Ambiguous case '+file.title);
+  return {...file,trains,answer:solutions[0]};
+}
+const lostStart=()=>({turn:0,correct:0,hints:0});
+const lostGoal=10;
+function lostDraft(index,order){
+  const n=lostCases[index]?.items.length;
+  if(!n||!order||!Array.isArray(order.picks)||order.picks.length!==n||
+    !Number.isInteger(order.hint)||order.hint< -1||order.hint>=n)return false;
+  const keys=order.picks.filter(i=>i!==-1);
+  return keys.every(i=>Number.isInteger(i)&&i>=0&&i<n)&&new Set(keys).size===keys.length;
+}
+function lostMove(state,order){
+  if(!lostDraft(state.turn,order)||order.picks.includes(-1))return null;
+  const {answer}=lostPuzzle(state.turn);
+  const hits=order.picks.filter((v,i)=>v===answer[i]).length;
+  const correct=state.correct+hits,hints=state.hints+Number(order.hint!==-1);
+  return {turn:state.turn+1,correct,hits,hints,won:state.turn+1===lostCases.length&&correct>=lostGoal};
+}
+
+// Rebuild state from committed decisions. Never trust a stored total or victory.
+const shiftGames={
+  sochi:{title:'После финала',start:sochiStart,move:sochiMove,empty:()=>[0,0],length:sochiCrowds.length,
+    rank:s=>-s.wait,record:s=>'ожидание '+s.wait},
+  mcd:{title:'Приложите карту',start:gateStart,move:gateMove,empty:s=>s.mask,length:gateFlows.length,
+    rank:s=>-s.peak,record:s=>'пик очереди '+s.peak},
+  finds:{title:'Бюро находок',start:lostStart,move:lostMove,
+    empty:s=>({picks:lostCases[s.turn].items.map(()=>-1),hint:-1}),length:lostCases.length,
+    rank:s=>s.correct*10-s.hints,record:s=>s.correct+' из 12, звонков '+s.hints}
+};
+function shiftReplay(id,log){
+  const game=shiftGames[id];
+  if(!Array.isArray(log)||log.length>game.length)return null;
+  let state=game.start();
+  const days=[];
+  for(const order of log){
+    state=game.move(state,order);
+    if(!state)return null;
+    days.push(state);
+  }
+  return {state,days,done:state.turn===game.length};
+}
+
+</script>
+<script>
+// Small illustrated chapter covers drawn in the colours of the route boards.
+function shiftArt(id){
+  const many=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
+  let body;
+  if(id==='smoke')body=`
+    <path fill="#dc784a" d="M0 0h420v155H0z"/>
+    <circle cx="234" cy="53" r="29" fill="#ffd889"/>
+    ${many(12,i=>`<ellipse cx="${100+i*17}" cy="${i*53%92}" rx="72" ry="14" fill="#674552" opacity=".26"/>`)}
+    ${many(32,i=>`<path transform="translate(${i*14} ${44+i*27%28})" d="M0 0L-16 46H-9L-21 78H21L9 46H16Z" fill="${i%2?'#834340':'#3b3539'}"/>`)}
+    <path fill="#514445" d="M0 113H420V155H0Z"/>
+    <g stroke="#dcc4a4" stroke-width="4"><path d="M179 113L121 155M196 113L235 155M158 123H211M146 132H220M121 147H241"/></g>
+    <path stroke="#1e2a2c" stroke-width="5" d="M248 127V43H202"/>
+    <rect x="221" y="58" width="26" height="48" rx="9" fill="#172b31"/>
+    <circle cx="234" cy="71" r="8" fill="#ff4933"/><circle cx="234" cy="93" r="7" fill="#405151"/>`;
+  if(id==='sochi')body=`
+    <defs><linearGradient id="coast" x2="0" y2="1"><stop stop-color="#615885"/><stop offset=".63" stop-color="#ff9670"/><stop offset="1" stop-color="#ffca80"/></linearGradient></defs>
+    <path fill="url(#coast)" d="M0 0h420v155H0z"/><circle cx="103" cy="62" r="33" fill="#ffda88"/>
+    <path fill="#775574" d="M0 64L36 55L64 66L112 48L160 58L212 25L230 39L269 10L285 28L301 24L322 48L365 18L420 47V97H0Z"/>
+    <path fill="#ffd7ba" d="M180 45l32-20 18 14 39-29 16 18 16-4 17 19-22-12-18 6-8-14-10 15-4-5-20 13-26-12-8 9-4-3zm150-2 35-25 27 14-24-6-2 9-9-5z"/>
+    <path fill="#374669" d="M0 86L45 75L103 80Q160 82 220 58L244 59L303 42L347 52L389 34L420 42V101H0Z"/>
+    <path fill="#346079" d="M0 86h420v69H0Z"/><path stroke="#ffc389" stroke-width="2" d="M63 88h75m-52 5h31m-36 4h46m-68 6h48m-17 6h64m-91 6h53"/>
+    <path fill="#273655" d="M141 89Q185 72 233 81Q338 60 420 50V93Z"/>
+    ${many(46,i=>`<rect x="${166+i*5.7}" y="${82-i*.43+(i*23)%9}" width="3" height="2" fill="#ffd584"/>`)}
+    <g fill="#1a3044"><path d="M0 127H420V137H0Z M35 137h15v18H35zm123 0h15v18h-15zm123 0h15v18h-15zm123 0h15v18h-15z"/>
+    <path d="M0 125L58 121V101L171 99V125H0Z"/></g>
+    <g transform="translate(105 92)"><path fill="#f3e3c8" d="M0 31Q20 0 58 0H318V31Z"/>
+    <path fill="#b84136" d="M0 31Q17 6 44 3L65 27H318V31Z"/><path fill="#172e47" d="M18 14Q28 5 43 5L50 14Z"/>
+    <path stroke="#1d384e" stroke-width="13" stroke-dasharray="19 4" d="M63 14H318"/>
+    <path stroke="#fcba64" stroke-width="6" stroke-dasharray="7 4.5" d="M66 14H318"/>
+    <path fill="#b84136" d="M108 4h19v25h-19zM215 4h19v25h-19z"/><path stroke="#142e41" stroke-width="3" d="M155 0V32M270 0V32"/>
+    <circle cx="14" cy="23" r="3" fill="#fff7bb"/></g>
+    <path stroke="#1b3249" stroke-width="2" fill="none" d="M0 75Q115 88 218 74Q340 83 420 75M212 125V56H234M212 75L232 56"/>
+    <g fill="#152d3d"><path d="M45 58Q34 98 37 155H23Q24 109 42 58M42 61Q23 39 2 56Q15 35 39 51Q24 29 20 29Q40 31 45 49Q50 23 73 28Q54 33 49 52Q71 36 88 55Q69 48 52 59Q76 56 76 78Q64 64 46 63Q53 74 46 87Q45 72 40 66Q23 66 9 82Q12 61 42 61Z"/></g>`;
+  if(id==='mcd')body=`
+    <path fill="#498581" d="M0 0h420v155H0z"/><path fill="#f4c789" d="M0 0H420L312 60H108Z"/>
+    <path fill="#24595b" d="M0 60h420v42H0Z"/><path fill="#efdbb2" d="M0 155 102 95H318L420 155Z"/>
+    ${many(8,i=>`<path fill="#183d48" d="M${i*59-8} 0h12l${56-i*16} 60H${i*43+48}Z"/>`)}
+    <path stroke="#fffada" stroke-width="5" d="M0 13H420M0 51H420"/>
+    <path fill="#172f3c" d="M85 16H335V61H85Z"/><path fill="#e28267" d="M95 23h44v30H95Z"/>
+    <g font-family="Arial" font-weight="bold" font-size="23"><text x="102" y="46" fill="#182f3c">D2</text><text x="153" y="46" fill="#fff7de">Тушинская</text></g>
+    ${many(16,i=>`<g fill="${['#1d454a','#337476','#182f3c','#dd855c'][i%4]}" transform="translate(${i*29-3} ${75+i*i%10})"><circle r="7"/><rect x="-11" y="7" rx="7" width="22" height="32"/></g>`)}
+    ${many(6,i=>`<g transform="translate(${i*76+3} 93)"><path fill="#294854" d="M0 12l8-16h26l3 16v50H0Z"/><path fill="#acc6be" d="M0 12H29V62H0Z"/>
+      <path fill="#ffce77" d="M0 12l8-16h26l-5 16Z"/><circle cx="17" cy="4" r="6" fill="#224452"/>
+      <path fill="#1a333b" d="M2 16h25v23H2z"/><path transform="${i<3?'':'rotate(180 14 27)'}" d="M14 35V20L7 27M14 20L21 27" stroke="${i<3?'#7af3b5':'#ffc372'}" stroke-width="3" fill="none"/></g>`)}`;
+  if(id==='finds')body=`
+    <path fill="#255051" d="M0 0h420v155H0z"/>
+    ${many(8,i=>`<path fill="${i%2?'#336061':'#426c68'}" d="M${i*54} 5h50v106h-50z"/><path stroke="#1a4043" stroke-width="3" d="M${i*54+11} 16h28m-28 6h28"/>`)}
+    <path fill="#d89859" d="M0 119H420V155H0z"/><path fill="#92503b" d="M0 137H420V155H0z"/>
+    <g transform="translate(12 61)"><rect x="35" y="-17" width="48" height="30" rx="7" stroke="#261e2a" stroke-width="7" fill="none"/><rect width="125" height="66" rx="9" fill="#9f4730"/><path fill="#cb6740" d="M0 13h125v8H0z"/><path stroke="#4c332b" stroke-width="11" d="M22 0v66M103 0v66"/><path fill="#edb450" d="M14 11h16v14H14zm81 0h16v14H95z"/></g>
+    <g transform="rotate(-18 171 90)"><path stroke="#e6b66a" stroke-width="10" d="M171 65V135"/>
+    <path fill="#813c30" d="M147 86Q129 42 160 26L147 8L166 19L180 6L183 23L209 48L202 66L174 54V86Z"/>
+    <path fill="#f3cb87" d="M154 84L159 37L152 13L168 29L179 14L178 30L209 48L202 64L171 50L177 84Z"/><circle cx="174" cy="39" r="3" fill="#253539"/><path stroke="#b54439" stroke-width="4" d="M190 38L183 57L147 64"/></g>
+    <path fill="#e3ac5a" d="M258 28H420V122H258Z"/><path fill="#975436" d="M250 22H420V42H250Z"/>
+    <path fill="#f9e4b0" d="M294 52H406V94H294Z"/><text x="350" y="78" text-anchor="middle" fill="#884135" font-weight="bold" font-family="Arial" font-size="17">НАХОДКИ</text>
+    <path stroke="#d2e2c5" stroke-width="4" fill="#557364" d="M226 36H271V48Q285 55 285 70V118Q285 130 274 130H222Q211 130 211 119V70Q211 55 226 48Z"/>
+    ${many(6,i=>`<circle cx="${231+i%2*32}" cy="${110-Math.floor(i/2)*20+i%2*2}" r="15" fill="#${i%3?'ce402e':'e47032'}"/><path fill="#7d872c" d="M${224+i%2*32} ${99-Math.floor(i/2)*20+i%2*2}l6-6 8 5-6 4z"/>`)}
+    <rect x="221" y="30" width="55" height="13" rx="4" fill="#ffcb5e"/><path stroke="#fffdde" opacity=".65" stroke-linecap="round" stroke-width="5" d="M220 69v38"/><path fill="#fcf2c6" d="M228 80h48v23h-48z"/><text x="252" y="97" fill="#923c2b" text-anchor="middle" font-size="16" font-weight="bold">3 л</text>`;
+  return `<svg class="sgArt" viewBox="0 0 420 155" aria-hidden="true">${body}</svg>`;
+}
+
+</script>
+<script>
+const shiftBooks={
+  sochi:{place:'Сочи · февраль 2014',story:'sochi',teaser:'Вывезите зрителей из гор и Олимпийского парка.',
+    lead:'На трибунах ещё аплодируют, а в Адлере уже просят освободить пути. Кто уедет сейчас и когда вернутся поезда?',
+    rules:[['6','Составов в общем резерве','Один состав берёт пять групп по 100 зрителей. За полчаса можно отправить до двух поездов в Сочи.'],
+      ['4/5','Ходов до возвращения','Рейс через парк занимает состав на четыре хода, через горы на пять. Загляните в прогноз перед отправкой.'],
+      ['22','Предел ожидания','За каждую оставшуюся группу прибавится единица ожидания за ход. До конца девятого хода отправьте всех и уложитесь в лимит.']],
+    archive:`В олимпийском графике были маршруты к горным и прибрежным объектам. <a class="pressSource" target="_blank" rel="noopener noreferrer" href="https://reportcollection.inion.ru/reports/download/?reportId=418#page=82">Отчёт РЖД ↗</a> Длительность рейсов взята из снимка tutu.ru за декабрь 2026 года. Для игры к пути туда и обратно добавлено 12 минут на оборот с округлением вверх до получаса. Резерв, время отправлений и число зрителей условны.`},
+  mcd:{place:'Тушинская · 9 декабря 2019',story:'diameters',teaser:'Разверните турникеты в утренний час пик.',
+    lead:'Бесплатные поездки закончились. С одной стороны идут пассажиры из метро, с другой уже выгружается электричка. До следующей всего три минуты.',
+    rules:[['5','Турникетов на два потока','Нажмите на стрелку, чтобы развернуть проход. За интервал проходят 10 человек, сразу после разворота только 5. До расчёта выбор можно менять.'],
+      ['24','Человека могут остаться ждать','После каждого поезда в обеих очередях вместе должно остаться не больше 24 человек. К концу смены пропустите всех.'],
+      ['16','Поездов за смену','Играйте по шагам или запустите часы. В режиме с таймером на поезд даётся пять секунд. Можно поставить на паузу.']],
+    archive:'Время и направления поездов на Тушинской взяты из расписания tutu.ru на 15 декабря 2026 года. Число пассажиров, устройство вестибюля и норматив очереди придуманы для игры.'},
+  finds:{place:'Подмосковье · 2022–2025',story:'finds',teaser:'Найдите нужные электрички по рассказам пассажиров.',
+    lead:'У вас журнал отправлений и двенадцать заявлений. Номеров никто не помнит. Зато один пассажир уверен, что ехал следующим за лошадью.',
+    rules:[['3','Дела на трёх вокзалах','В каждом деле на один поезд приходится одна находка. Все свидетели говорят правду. Время в колонке «Москва» — отправление из Москвы, дальше — прибытие.'],
+      ['1','Звонок в каждом деле','Выберите вещь и нажмите на время отправления. Если зашли в тупик, уточните номер одного поезда у дежурного.'],
+      ['10','Верных ответов из 12','После сдачи дела исправить ответ уже нельзя. Высшая оценка — все вещи найдены без звонков.']],
+    archive:`Щит, самовар и бороды упоминались в <a class="pressSource" target="_blank" rel="noopener noreferrer" href="https://radio1.ru/news/obschestvo/v-cppk-perechislili-samye-neobychnye-zabytye-v-poezdah-veschi/">обзоре за 2022 год ↗</a>. Про тубус, рации, кукол и палатку <a class="pressSource" target="_blank" rel="noopener noreferrer" href="https://www.mskagency.ru/materials/3468517">сообщили весной 2025 года ↗</a>. В игре вещи распределены по вымышленным делам. Реплики и привязка к поездам придуманы. Остановки и время взяты из расписания tutu.ru на 15 декабря 2026 года.`}
+};
+const shiftSlot=id=>storage+'.'+id+'.v1';
+function shiftRead(id){
+  try{return JSON.parse(localStorage.getItem(shiftSlot(id)))}catch{return null}
+}
+function campaignProgress(id){
+  const raw=shiftRead(id);
+  if(!raw)return '';
+  const old=id==='smoke'||id==='dno',log=id==='smoke'?raw:raw.log;
+  const run=id==='smoke'?dispatchLog(log):id==='dno'?dnoWeek(log):shiftReplay(id,log);
+  if(!run)return '';
+  const end=id==='smoke'?smokeDays.length:id==='dno'?dnoDays.length:shiftGames[id].length;
+  const won=id==='smoke'?run.total>=smokeGoal:old?run.won:run.state.won;
+  const status=log.length===end?won?'✓ Пройдено':'Итоги':'Продолжить · '+log.length+'/'+end;
+  return !old&&!won&&shiftReplay(id,raw.best)?.state.won?'✓ '+status:status;
+}
+function campaigns(){
+  const all=Object.keys(shiftGames).map(id=>[id,shiftGames[id].title,shiftBooks[id].place,shiftBooks[id].teaser]);
+  all.push(['smoke','Дым над Мещёрой','Подмосковье · лето 2010','Сохраните сообщение во время торфяных пожаров.'],
+    ['dno','Февраль 2015 · Дно','Псковская область · 2015','Верните поезда на 11 станций за неделю.']);
+  dialog('Кампании',`<div class="sgLibrary">${all.map(([id,title,place,info])=>`
+    <button data-do="${id}" class="sgCover">
+      ${(id==='dno'?dnoPlatform():shiftArt(id)).replace('class="dnoArt"','class="sgArt"').replace('<svg ','<svg preserveAspectRatio="xMidYMid slice" ')}
+      <span><em>${place}</em><b>${title}</b>${info}<strong>${campaignProgress(id)||'Начать'} →</strong></span>
+    </button>`).join('')}<div class="dnFine">Прогресс каждой кампании хранится отдельно.</div></div>`);
+}
+
+function sochiBoard(s,picks,plan,lines){
+  const i=s.turn,next=sochiCrowds[i+1];
+  const events=['С гор спускаются первые зрители. Через полчаса там ждут ещё четыре группы.',
+    'В парке меньше людей, зато их поезд вернётся раньше.',
+    'На горной платформе последний большой наплыв. В парке скоро закончится матч.',
+    'Матч окончен. Через час парк примет ещё девять групп.',
+    'Перед вечерним пиком проверьте, сколько поездов будет свободно через полчаса.',
+    'Трибуны опустели. На платформе парка сразу девять новых групп.',
+    'С гор приехали последние автобусы. Больше пассажиров там не прибавится.',
+    'Ещё полчаса до последней отправки. В парке ждут замыкающую группу.',
+    'Последние отправления. Проверьте обе платформы.'];
+  const free=sochiFleet-s.busy.length,change=(j,d)=>picks.map((v,n)=>n===j?v+d:v);
+  return `<div class="dnBar"><strong>${time(sochiTime(i))} · Сочи</strong>Ход ${i+1} / 9<b>Уехали ${s.sent*100}</b></div>
+    <div class="sgCoast">
+      <svg viewBox="0 0 360 113" role="img" aria-label="Общий путь через Адлер в Сочи">
+        <path fill="#425478" d="M0 50L43 38L60 45L117 20L134 31L179 5L232 42L275 13L322 35L360 15V113H0Z"/>
+        <path fill="#b0b7cc" d="M142 26L179 5L212 29L185 20L177 25L170 18Z"/>
+        <path fill="#247584" d="M0 74Q48 57 92 80T210 93L295 110H360V113H0Z"/>
+        <g stroke-width="4" stroke-linecap="round" fill="none">
+          ${['M246 82H200L162 57H33','M246 29H200L162 57H33'].map((d,j)=>`<path d="${d}" stroke="${picks[j]?'#ffba74':'#91a4b5'}"/>
+            ${picks[j]?`<path class="sgRail" d="${d}" stroke="#fff" stroke-dasharray="7 36"/>`:''}`).join('')}
+        </g>
+        ${[[33,57],[162,57],[246,82],[246,29]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="6" fill="#fff7db" stroke="#132c3c" stroke-width="2"/>`).join('')}
+        <g fill="#fff9dc" font-size="15" font-weight="bold"><text x="14" y="43">Сочи</text><text x="123" y="80">Адлер</text>
+          <text x="261" y="26">Горы · ${plan.queue[1]}</text><text x="261" y="80">Парк · ${plan.queue[0]}</text></g>
+        <g font-size="13" fill="#ffcf94"><text x="261" y="43">Останется ${plan.left[1]}</text><text x="261" y="97">Останется ${plan.left[0]}</text></g>
+      </svg>
+      <div class="sgFleet"><b>Свободно ${free} / ${sochiFleet}</b><span>${next?'Через 30 мин · '+(sochiFleet-plan.busy.length):'Последний рейс'}</span></div>
+    </div>
+    <div class="sgContext">${events[i]}</div>
+    ${lines.map(({name,rounds},j)=>`<div class="sgOrder">
+      <div><b>${name} · ${plan.queue[j]} гр.</b><span>${i+rounds<sochiCrowds.length?'Возврат в '+time(sochiTime(i+rounds)):'Вернётся после смены'}</span></div>
+      ${[-1,1].map(d=>`<button aria-label="${d<0?'Убрать':'Добавить'} поезд · ${name}" data-pick="${j}" data-delta="${d}" ${sochiMove(s,change(j,d),lines)?'':'disabled'}>${d<0?'−':'+'}</button>`).join(`<b>${picks[j]}</b>`)}
+    </div>`).join('')}
+    <div class="sgNext">${next?'Затем прибудут · парк +'+next[0]+' гр. · горы +'+next[1]+' гр.':'До конца смены новых групп не будет.'}</div>
+    <details class="dnInfo"><summary>Прогноз, возврат составов и рейсы</summary>
+      <table class="sgTable"><tr><th>Время</th><th>Парк +</th><th>Горы +</th><th>Вернутся</th></tr>
+        ${sochiCrowds.map(([park,hills],n)=>`<tr class="${n===i?'sgNow':''}"><td>${time(sochiTime(n))}</td><td>${park}</td><td>${hills}</td><td>${n<=i?'—':plan.busy.filter(t=>t===n).length}</td></tr>`).join('')}</table>
+      <p>В таблице только новые группы. Возвраты учитывают текущий выбор.</p>
+      ${lines.map(l=>`<p>${stationName(l.id)} ⇄ Сочи<br>№ ${l.out} · ${l.there} мин туда, № ${l.back} · ${l.home} мин обратно, 12 мин на оборот.</p>`).join('')}</details>`;
+}
+
+function gateBoard(s,mask,plan,trains){
+  const i=s.turn,train=trains[i],next=gateFlows[i+1];
+  const side=j=>`<div class="sgSide side${j}"><div><b>${j?'Выход':'Вход'} · ${plan.queue[j]}</b><span>Пройдут ${plan.queue[j]-plan.left[j]}</span>
+    <strong>Ждут ${plan.left[j]}</strong></div>
+    <div class="sgPeople" aria-hidden="true">${Array.from({length:plan.queue[j]},(_,v)=>`<i class="${v>=plan.capacity[j]?'stranded':''}"></i>`).join('')}</div></div>`;
+  return `<div class="dnBar"><b>Поезд ${i+1} / 16</b>Прошли ${s.passed}<b class="${s.peak>gateLimit?'sgBad':''}">Пик ${s.peak} / ${gateLimit}</b></div>
+    <div class="sgStation">
+      <div class="sgSign"><b>D2</b><span><strong>${esc(stationName(train.end))}</strong>№ ${esc(train.number)} · Тушинская</span><time>${time(train.departure)}</time></div>
+      ${side(1)}<div class="sgGates">
+        ${Array.from({length:gateCount},(_,k)=>{
+          const bit=1<<k,enter=mask&bit,n=(mask^s.mask)&bit?5:10;
+          return `<button data-gate="${k}" aria-label="Турникет ${k+1} · ${enter?'вход':'выход'} · ${n} человек" class="${enter?'entry':'exit'}">
+            <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 28V4M5 15L16 4L27 15"/></svg>${n}</button>`;
+        }).join('')}</div>${side(0)}
+    </div>
+    <div class="sgNext">${next?time(trains[i+1].departure)+' · на вход +'+next[0]+' · на выход +'+next[1]:'Последний поезд · пропустите всех'}</div>
+    <div class="sgContext">Разверните стрелки нажатием. ↑ на вход, ↓ на выход. При развороте пройдут 5 вместо 10.</div>`;
+}
+
+function lostBoard(s,draft,active,puzzle){
+  const {picks,hint}=draft,{items,trains,stops,answer}=puzzle;
+  return `<div class="dnBar"><b>Дело ${s.turn+1} / 3</b>${puzzle.title}<b>Верно ${s.correct} / 12</b></div>
+    <div class="sgDepartures">
+      <div>${esc(stationName(puzzle.station))} · отправление</div>
+      <table class="sgTable"><tr><th>Поезд</th><th>Москва</th>${stops.map(id=>`<th>${esc(stationName(id))}</th>`).join('')}</tr>
+      ${trains.map((t,k)=>`<tr class="${picks[active]===k?'sgNow':''}"><td>${t.number}</td><td>${time(t.departure)}</td>
+        ${stops.map(id=>`<td>${t.arrival(id)==null?'—':time(t.arrival(id))}</td>`).join('')}</tr>`).join('')}</table>
+      <span>Прочерк означает, что остановки нет.</span>
+    </div>
+    <div class="sgQuote"><b>${items[active][0]}</b> «${items[active][1]}»</div>
+    <div class="sgGrid" style="--cols:${trains.length}">
+      <span>Находка</span>${trains.map(t=>`<b>${time(t.departure)}</b>`).join('')}
+      ${items.map(([name],i)=>`<button data-item="${i}" aria-pressed="${i===active}">${name}</button>${trains.map((t,k)=>`<button data-cell="${i}" data-col="${k}"
+        aria-label="${name} · ${time(t.departure)}" aria-pressed="${picks[i]===k}" class="${i===active?'reading':''}">${picks[i]===k?'✓':picks.includes(k)||picks[i]>=0?'·':'+'}</button>`).join('')}`).join('')}
+    </div>
+    <div class="dnFine">Нажмите на вещь, чтобы прочесть показания. Отметьте время её поезда в той же строке.</div>
+    ${hint<0?`<button class="secondary" id="sgHint">Уточнить у дежурного · ${items[active][0]}</button>`:`<div class="sgNext">Дежурный · ${items[hint][0]} — № ${trains[answer[hint]].number}, ${time(trains[answer[hint]].departure)}</div>`}
+    <details class="dnInfo"><summary>Все показания</summary>${items.map(([name,line])=>`<div class="dnEntry"><b>${name}</b> · ${line}</div>`).join('')}</details>`;
+}
+function shiftJournal(id,log,days,trains){
+  if(!days.length)return '';
+  const rows=days.map((d,i)=>{
+    if(id==='finds'){
+      const {items,trains,answer,title}=lostPuzzle(i);
+      const chosen=log[i].picks.map(k=>trains[k]);
+      return `<div class="dnEntry"><b>${title} · ${d.hits} из ${items.length}</b>
+        ${items.map(([name,line,test],k)=>{
+          const right=trains[answer[k]],ok=chosen[k]===right;
+          return `<div class="dnTrip"><b class="${ok?'':'sgBad'}">${ok?'✓':'×'} ${name}</b> · ${ok?'':time(chosen[k].departure)+' → '}${time(right.departure)} № ${right.number}
+          ${test(chosen)?'':`<div>Не сходится показание «${line}»</div>`}</div>`;
+        }).join('')}</div>`;
+    }
+    return `<div class="dnEntry"><b>${id==='sochi'?time(sochiTime(i))+' · парк '+log[i][0]+', горы '+log[i][1]:time(trains[i].departure)+' · № '+esc(trains[i].number)}</b>
+      <div>${id==='sochi'?'Ждут в парке и горах':'Ждут на вход и выход'} · ${d.left.join(' и ')}　${id==='sochi'?'Ожидание '+d.wait:'Пик '+d.peak}</div></div>`;
+  });
+  return `<details class="dnInfo"><summary>${id==='finds'?'Разбор сданных дел':'Журнал смены'} · ${days.length}</summary>${rows.reverse().join('')}</details>`;
+}
+
+function shiftCampaign(id){
+  const game=shiftGames[id],book=shiftBooks[id],box=$('sheet'),old=shiftRead(id);
+  let log=[],draft,active=0,failed=false,live=false,deadline=0,tick;
+  const valid=shiftReplay(id,old?.log);
+  let best=shiftReplay(id,old?.best)?.state.won?old.best:null;
+  if(valid){
+    log=old.log;
+    if(!valid.done){
+      const ok=id==='finds'?lostDraft(log.length,old.draft):game.move(valid.state,old.draft);
+      if(ok)draft=old.draft;
+    }
+  }
+  const trains=id==='mcd'?gateTrains():null,lines=id==='sochi'?sochiLines():null;
+  const rules=`<div class="dnRules">${book.rules.map(([n,title,desc])=>`<div><b>${n}</b><span><strong>${title}</strong>${desc}</span></div>`).join('')}</div>`;
+  const archive=`<details class="dnInfo"><summary>История и данные</summary>${pressText(archiveById.get(book.story))}<p>${book.archive}</p></details>`;
+  const library='<button class="secondary" data-do="campaigns">Все кампании</button>';
+  const warning=()=>failed?'<div class="dnWarning">Не удалось сохранить смену. Оставьте окно открытым до финала.</div>':'';
+  function saveShift(){
+    try{localStorage.setItem(shiftSlot(id),JSON.stringify({log,draft,best}));failed=false}catch{failed=true}
+  }
+  function show(content,keep=false){
+    const top=modal.scrollTop,opened=keep?[...box.querySelectorAll('details')].map(d=>d.open):[];
+    dialog(game.title,`<div class="dnoGame sgGame">${content}</div>`);
+    if(keep){
+      box.querySelectorAll('details').forEach((d,i)=>d.open=!!opened[i]);
+      modal.scrollTop=top;
+    }
+  }
+  function intro(){
+    show(`${shiftArt(id)}<div class="dnStamp">${book.place}</div><p>${book.lead}</p>${rules}
+      <button class="primary" id="sgStart">${id==='finds'?'Открыть первое дело':'Принять смену'} ${icon('arrow')}</button>
+      <div class="dnFine">Отдельное сохранение · по мотивам реальных событий</div>${archive}${library}`);
+    $('sgStart').onclick=restart;
+  }
+  function restart(){
+    live=false;clearTimeout(tick);log=[];draft=game.empty(game.start());active=0;
+    saveShift();draw();
+  }
+  function finish(s,journal){
+    const result=id==='sochi'?`Уехали ${s.sent*100} зрителей. Остались на платформе ${(s.left[0]+s.left[1])*100}. Ожидание за вечер — ${s.wait} при лимите ${sochiGoal}.`:
+      id==='mcd'?`Прошли ${s.passed} человек. В конце ждут ${s.left[0]+s.left[1]}. Самая длинная очередь — ${s.peak} при лимите ${gateLimit}.`:
+      `Установлено поездов — ${s.correct} из 12. Звонков дежурному — ${s.hints}. Для победы нужно ${lostGoal} верных ответов.`;
+    const feedback=id==='sochi'?s.won?s.wait===13?'Лучший возможный результат. Все зрители в пути.':'Все зрители уехали. Можно улучшить результат до 13 единиц ожидания.':'Перед вечерним пиком сохраните два состава для парка. Иногда стоит подождать, пока наберётся полный поезд.':
+      id==='mcd'?s.won?'Платформы свободны. Следующая смена принимает пустой зал.':'Смотрите на следующий поезд. Иногда стоит заранее развернуть турникет, пока в проходе тихо.':
+      s.won?s.correct===12&&!s.hints?'Все дела раскрыты без единого звонка!':'Бюро нашло поезда. Можно попробовать вернуть все вещи без подсказок.':'Проверьте разбор дел. Улики о времени отправления двух поездов лучше проверять вместе.';
+    show(`${shiftArt(id)}<div class="dnStamp">${book.place}</div><h3>${s.won?'Задание выполнено':'Задание не выполнено'}</h3>
+      <p>${result}</p><div class="sgContext">${feedback}</div>
+      ${best?'<div class="sgNext">Личный рекорд · '+game.record(shiftReplay(id,best).state)+'</div>':''}
+      ${warning()}${journal}${archive}
+      <button class="primary" id="sgAgain">Сыграть ещё раз</button>${library}
+      <button class="secondary" data-do="close">Вернуться к карте</button>`);
+    $('sgAgain').onclick=restart;
+  }
+  function commit(){
+    const current=shiftReplay(id,log);
+    const next=game.move(current.state,draft);
+    if(!next)return;
+    log.push(draft);draft=undefined;active=0;
+    if(next.won&&(!best||game.rank(next)>game.rank(shiftReplay(id,best).state)))best=log.slice();
+    deadline=performance.now()+5000;
+    saveShift();draw();
+  }
+  function draw(keep=false,focus){
+    clearTimeout(tick);
+    const {state:s,days,done}=shiftReplay(id,log),i=s.turn;
+    const journal=shiftJournal(id,log,days,trains);
+    if(done){live=false;finish(s,journal);return}
+    draft??=game.empty(s);
+    const plan=game.move(s,draft);
+    let content,caption,label,alert=false;
+    if(id==='sochi'){
+      content=sochiBoard(s,draft,plan,lines);
+      label=plan.sent>s.sent?'Отправить · '+(plan.sent-s.sent)*100+' чел.':'Пропустить полчаса';
+      caption=`Ожидание · ${s.wait} + ${plan.wait-s.wait} / ${sochiGoal}　Составов ${draft[0]+draft[1]} / 2`;
+      alert=plan.wait>sochiGoal;
+    }else if(id==='mcd'){
+      content=gateBoard(s,draft,plan,trains);
+      caption='Останутся ждать · '+(plan.left[0]+plan.left[1])+' / '+(i===game.length-1?0:gateLimit);
+      alert=plan.peak>gateLimit||i===game.length-1&&!plan.won;
+      label=i===game.length-1?'Закончить':'Шаг →';
+    }else{
+      const puzzle=lostPuzzle(i);
+      content=lostBoard(s,draft,active,puzzle);
+      caption='Отмечено · '+draft.picks.filter(v=>v>=0).length+' из '+puzzle.items.length;
+      label=i===game.length-1?'Сдать последнее дело':'Сдать дело и открыть следующее';
+      if(i)content=`<div class="sgResult">Прошлое дело · ${s.hits} из ${lostCases[i-1].items.length} верно</div>`+content;
+    }
+    const over=id==='sochi'?s.wait>sochiGoal:id==='mcd'&&s.peak>gateLimit;
+    if(over)caption='Лимит уже превышен · можно доиграть';
+    const opts=`<details class="dnInfo"><summary>Правила и перезапуск</summary>${rules}
+      ${best?'<div class="sgNext">Личный рекорд · '+game.record(shiftReplay(id,best).state)+'</div>':''}
+      <button class="secondary" id="sgReset">Начать заново</button>${library}</details>`;
+    show(`${content}${warning()}${opts}${journal}${archive}
+      <div class="dnAction" aria-live="polite">
+        <div class="${alert?'sgBad':''}">${caption}</div>
+        ${live?'<div class="sgTimer"><i id="sgTime"></i></div>':''}
+        <div class="sgActions">
+        ${id==='mcd'?`<button class="secondary" id="sgLive">${live?'Ⅱ Пауза':'▶ По 5 сек'}</button>`:''}
+        <button class="primary" id="sgConfirm" ${plan?'':'disabled'}>${label}</button></div></div>`,keep);
+    if(focus)box.querySelector(focus)?.focus({preventScroll:true});
+    $('sgReset').onclick=()=>{if(confirm('Начать кампанию «'+game.title+'» заново?'))restart()};
+    $('sgConfirm').onclick=commit;
+    function choose(value,sel){draft=value;saveShift();draw(true,sel)}
+    box.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{
+      const {pick,delta}=b.dataset;
+      choose(draft.map((v,j)=>j===+pick?v+Number(delta):v),`[data-pick="${pick}"][data-delta="${delta}"]`);
+    });
+    box.querySelectorAll('[data-gate]').forEach(b=>b.onclick=()=>{
+      const j=+b.dataset.gate;choose(draft^(1<<j),`[data-gate="${j}"]`);
+    });
+    box.querySelectorAll('[data-item]').forEach(b=>b.onclick=()=>{
+      active=+b.dataset.item;draw(true,`[data-item="${active}"]`);
+    });
+    box.querySelectorAll('[data-cell]').forEach(b=>b.onclick=()=>{
+      const j=+b.dataset.col,k=+b.dataset.cell;active=k;
+      const picks=draft.picks.map((v,n)=>v===j?-1:n===k?j:v);
+      choose({...draft,picks},`[data-cell="${k}"][data-col="${j}"]`);
+    });
+    if($('sgHint'))$('sgHint').onclick=()=>choose({...draft,hint:active});
+    if($('sgLive'))$('sgLive').onclick=()=>{
+      live=!live;deadline=performance.now()+5000;
+      if(live)box.querySelectorAll('details').forEach(d=>d.open=false);
+      draw(!live,'#sgLive');
+    };
+    if(live){
+      // A detached board must never advance after closing or changing games.
+      const bar=$('sgTime');
+      function clock(){
+        if(!bar.isConnected||!modal.open)return;
+        if(document.hidden||box.querySelector('details[open]')){live=false;draw(true);return}
+        const left=deadline-performance.now();
+        if(left<=0){commit();return}
+        bar.style.width=(left/50)+'%';tick=setTimeout(clock,60);
+      }
+      clock();
+    }
+  }
+  if(valid)draw();else intro();
 }
 
 </script>
@@ -4349,7 +4932,7 @@ function play(...notes){
 const map=makeAtlas($('map'),$('mini'),selectBranch);
 const modal=$('modal');
 function close(){
-  if($('sheet').querySelector('.smokeGame,.dnoGame')){
+  if($('sheet').querySelector('.smokeGame,.dnoGame,.sgLibrary')){
     if(s.end){outcome();return}
     if(s.event!==null){eventDialog();return}
   }
@@ -4363,7 +4946,7 @@ function dialog(title,html,locked=false){
 modal.oncancel=e=>{
   if(s.event!==null||s.end){
     e.preventDefault();
-    if($('sheet').querySelector('.smokeGame,.dnoGame'))close();
+    if($('sheet').querySelector('.smokeGame,.dnoGame,.sgLibrary'))close();
   }
 };
 modal.onclick=e=>{
@@ -4547,11 +5130,13 @@ function archive(){
 }
 function showStory(id){
   const a=archiveById.get(id);
+  const campaign=Object.keys(shiftBooks).find(k=>shiftBooks[k].story===id);
   const key=a.keys.includes(s.selected)?s.selected:a.keys[0];
   dialog(a.title,pressText(a)+
     (key?`<button class="secondary" data-go="${key}">${icon('target')}${esc(branches[key].name)}</button>`:'')+
     (a.id==='peat'||a.id==='tula'?'<button class="secondary" data-do="smoke">Кампания «Дым над Мещёрой»</button>':'')+
     (a.id==='pskov'?'<button class="secondary" data-do="dno">Кампания «Февраль 2015. Дно»</button>':'')+
+    (campaign?'<button class="secondary" data-do="'+campaign+'">Кампания «'+shiftGames[campaign].title+'»</button>':'')+
     '<button class="secondary" data-do="archive">Все истории у путей</button>');
 }
 function serviceLine(){
@@ -5398,15 +5983,13 @@ function outcome(){
     <p><b>${houses[s.player].name}</b><br>Веток под контролем — ${n}<br>Выполнено заказов — ${s.orders}<br>В казне — ${s.cash} млн ₽</p>
     ${s.mode===1?'<p>Выполнено заказов на пересадку — '+(s.connectionsWon||0)+'.'+(s.connection?.accepted&&n&&n<reach(holdingsOf(s))?' При продолжении игры заказ сохранится.':'')+'</p>':''}
     <button class="primary" data-do="new">Новая партия</button>
-    <button class="secondary" data-do="smoke">Дым над Мещёрой · отдельная кампания</button>
-    <button class="secondary" data-do="dno">Февраль 2015 · Дно</button>
+    <button class="secondary" data-do="campaigns">Исторические кампании · 5</button>
     ${n&&n<reach(holdingsOf(s))?'<button class="secondary" data-do="continue">Продолжить без срока</button>':''}`,true);
 }
 function newGame(){
   const m=modes[level],keys=initialKeys(draft),limit=reach(keys);
   dialog('Новая партия',`
-    <button class="secondary" data-do="smoke">Отдельная кампания · лето 2010</button>
-    <button class="secondary" data-do="dno">Отдельная кампания · Дно, февраль 2015</button>
+    <button class="secondary" data-do="campaigns">Исторические кампании · 5</button>
     <p><b>Ваша компания</b> · число стартовых веток</p>
     <div class="rankings">${houses.map(h=>`<button class="row" aria-pressed="${draft===h.id}" data-draft="${h.id}"><div>${swatch(h)}${h.short}</div><b>${initialKeys(h.id).length}</b></button>`).join('')}</div>
     <p><b>Цель партии</b></p>
@@ -5475,8 +6058,7 @@ function menu(){
     ${connectionEntry()}
     <button class="secondary" data-do="practiceRelay">${icon('train')}Цепочка задержек · тренировка</button>
     <button class="secondary" data-do="new">Новая партия · выбор ППК</button>
-    <button class="secondary" data-do="smoke">Дым над Мещёрой · лето 2010</button>
-    <button class="secondary" data-do="dno">Февраль 2015 · Дно</button>
+    <button class="secondary sgMenu" data-do="campaigns">${icon('flag')}Исторические кампании · 5</button>
     <button class="secondary" data-do="archive">Истории у путей · ${chronicle.length}</button>
     <button class="secondary" data-do="help">Правила игры</button>
     <button class="secondary" data-do="report">Вестник и сводка</button>
@@ -5697,6 +6279,7 @@ const commands={
     document.querySelector('aside').scrollTop=0;
   },
   archive,smoke:smokeCampaign,dno:dnoCampaign,crisis:crisisPanel,
+  campaigns,sochi:()=>shiftCampaign('sochi'),mcd:()=>shiftCampaign('mcd'),finds:()=>shiftCampaign('finds'),
   replay:()=>showMoves(),
   recap,proceed:()=>{if(s.end)outcome();else if(s.event!==null)eventDialog();else close()},
   sendCrew:()=>reply(true,answerAid),refuseAid:()=>reply(false,answerAid),
@@ -5746,8 +6329,12 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape')menu();else if(e.key==='?')help();else if(e.key==='/'){e.preventDefault();search()}
 });
 map.focus(houses[s.player].home);render();map.reveal(s.selected);
-if(location.hash==='#smoke')smokeCampaign();
-if(location.hash==='#dno')dnoCampaign();
+function openCampaignLink(){
+  const id=location.hash.slice(1);
+  if(['smoke','dno','campaigns'].includes(id)||Object.hasOwn(shiftGames,id))commands[id]();
+}
+window.addEventListener('hashchange',openCampaignLink);
+openCampaignLink();
 if(!saved)note('Сохранение недоступно. Прогресс останется только в этой вкладке.');
 
 </script>
