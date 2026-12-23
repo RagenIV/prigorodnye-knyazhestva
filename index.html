@@ -170,7 +170,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) var(--side);min-height:0}
 .aidLedger,.memoryLine{font-size:13px;line-height:1.4;margin:8px 0 4px;padding:8px 10px;border-radius:5px;background:#fffbef;color:#504e40}
 .aidLedger summary{cursor:pointer;font-weight:650}
 .aidLedger .hint{margin-top:7px}
-.aidLedger .change b{white-space:nowrap}
+.aidLedger .change b,.opinion .change b,.rivalDispatches span{white-space:nowrap}
 .memoryLine>span{display:block;font-weight:650}
 .memoryLine .score{padding:1px 5px}
 .contactReason .contactScore{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0 3px}
@@ -336,6 +336,16 @@ button{touch-action:manipulation}
 .change.held{background:#dcead8;color:#175442}
 .broken{padding:9px;border-radius:5px}
 .moreMoves summary{padding:12px 0;color:#24554c;font-weight:700;cursor:pointer}
+.rivalDispatches{background:#f5edd8;border:1px solid var(--edge);border-radius:8px;margin:12px 0;font-size:14px}
+.rivalDispatches summary{cursor:pointer;padding:10px 12px;font-weight:700}
+.rivalDispatches summary span{display:block;padding-left:16px;font-size:12px;color:#625c4c}
+.rivalDispatches section{border-top:1px dashed #bdaf91;padding:10px 12px 6px;display:grid;gap:5px}
+.rivalDispatches .swatch{margin-right:5px}
+.rivalDispatches .agreed,.rivalDispatches button{color:#165949}
+.rivalDispatches .refused{color:#9e361e}
+.rivalDispatches button{justify-content:flex-start;font-weight:650;text-align:left;min-height:36px;font-size:13px;gap:6px}
+.rivalDispatches button .ico{margin-left:auto;width:16px}
+.rivalDispatches .hint{font-size:13px}
 .nextRisk{display:flex;gap:7px;align-items:center;margin-top:15px;color:#9b3724}
 .recapFoot{display:flex;gap:12px;position:sticky;bottom:0;padding:13px 0 10px;background:var(--paper);box-shadow:0 -6px 6px -4px #fff8e8}
 .watchAgain{flex:none;font-weight:bold;color:#21524c}
@@ -1906,6 +1916,7 @@ function nextTurn(s){
     stopped:s.plans.filter(p=>old[p.k]===s.player&&s.fresh[p.k]!==s.turn&&!bids.includes(p)).map(p=>({k:p.k,id:p.id}))};
   s.conquests=[];
   if(s.waitLetter?.turn===s.turn&&s.waitLetter.answer)s.lastMonth.waitAnswer=s.waitLetter.answer;
+  settleRivalWaits(s);
   settleConnection(s);
   if(s.severed)record(s,'От основной сети отрезано веток — '+s.severed+'. Откройте сводку, чтобы вернуть связь.');
   check(s,true);
@@ -1982,17 +1993,70 @@ const feederTrips=connections.flatMap(job=>{
   const {spare}=itinerary(job),first=job[1][0],last=departureBranch(job);
   return spare<45&&first!==last?[{job,first,last,spare}]:[];
 });
+function waitPolicy(s,responder,requester){
+  const trust=attitude(s,responder,requester),memory=aidMemory(s,responder,requester).total;
+  const limit=Math.max(0,Math.min(45,5+Math.floor((trust+memory)/2)));
+  return {trust,memory,limit};
+}
+function waitImpact(s,requester,responder){
+  const trust=attitude(s,requester,responder);
+  return {trust,yes:Math.min(100,trust+8),no:Math.max(-100,trust-6)};
+}
+function rememberWait(s,request,responder,accept){
+  const {from,last,job,need}=request;
+  const {trust,yes,no}=waitImpact(s,from,responder),after=accept?yes:no;
+  const {legs:[,b]}=itinerary(job),station=stationName(b.from);
+  const why=(accept?'Дождались наших пассажиров':'Отказались задержать поезд')+' · '+station+' · № '+b.number;
+  rememberAid(s,from,responder,accept?'wait':'noWait',last);
+  influence(s,from,responder,after-trust,why);
+  return {accept,from,station,number:b.number,need,scheduled:b.start,departure:b.start+(accept?need:0),
+    arrival:b.end+(accept?need:0),trust,after};
+}
+function feederDelay(s,job){
+  const train=job[0][0][0];
+  return trainDelay({seed:(s.waitSeed??s.seed)^Math.imul(train+1,0x9e3779b1)^Math.imul(s.turn,0x85ebca6b)});
+}
+// Resolve after the auctions. Reserve both services of any player-facing
+// itinerary, even if the human chose not to answer the telegram.
+function settleRivalWaits(s){
+  if(s.mode!==1||s.lastMonth.rivalWaits)return;
+  const service=([index,,,day])=>index+':'+day;
+  const used=new Set(),pairs=new Set(),requests=[];
+  for(const item of [s.connection,s.waitLetter]){
+    if(item)for(const ride of item.job[0])used.add(service(ride));
+  }
+  for(const {job,first,last,spare} of feederTrips){
+    const from=s.owner[first],to=s.owner[last];
+    if(from===to||from===s.player||to===s.player)continue;
+    const delay=feederDelay(s,job),need=delay-spare;
+    if(need<=0)continue;
+    const [inbound,outbound]=job[0].map(service),pair=from+':'+to;
+    if(used.has(inbound)||used.has(outbound)||pairs.has(pair))continue;
+    used.add(inbound);used.add(outbound);pairs.add(pair);
+    // Reciprocal requests use the same pre-reply opinions.
+    const policy=waitPolicy(s,to,from);
+    requests.push({job,last,from,to,delay,need,policy});
+  }
+  s.lastMonth.rivalWaits=requests.map(r=>{
+    const answer=rememberWait(s,r,r.to,r.need<=r.policy.limit);
+    const {legs:[a],via,walk}=itinerary(r.job);
+    record(s,via+' · «'+houses[r.from].short+'» попросила подождать '+r.need+' мин. «'+houses[r.to].short+
+      (answer.accept?'» задержала':'» отправила по графику')+' № '+answer.number+
+      '. Отношение просителя '+scoreText(answer.trust)+' → '+scoreText(answer.after)+'.');
+    return {...answer,to:r.to,policy:r.policy,delay:r.delay,feeder:a.number,via,walk};
+  });
+}
 function incomingWait(s){
   const a=s.waitLetter;
   if(!a||a.turn!==s.turn||a.answer||s.end)return null;
   if(s.owner[a.first]!==a.from||s.owner[a.last]!==s.player||
     livePlans(s).some(p=>p.k===a.first||p.k===a.last))return null;
-  const trust=attitude(s,a.from,s.player);
-  return {...a,trust,yes:Math.min(100,trust+8),no:Math.max(-100,trust-6)};
+  return {...a,...waitImpact(s,a.from,s.player)};
 }
 function issueWaitLetter(s){
   if(s.mode!==1||s.end||s.waitChecked===s.turn)return;
   s.waitChecked=s.turn;
+  s.waitSeed=s.seed;
   s.waitLetter=null;
   if(s.lastWaitTurn!=null&&s.turn<=s.lastWaitTurn+1)return;
   const contested=new Set(livePlans(s).map(p=>p.k));
@@ -2002,8 +2066,7 @@ function issueWaitLetter(s){
     if(s.owner[last]!==s.player||from===s.player||contested.has(first)||contested.has(last))continue;
     // Don't assign a second decision to either service in the player's order.
     if(s.connection?.job[0].some(r=>job[0].some(t=>r[0]===t[0]&&r[3]===t[3])))continue;
-    const train=job[0][0][0];
-    const delay=trainDelay({seed:s.seed^Math.imul(train+1,0x9e3779b1)^Math.imul(s.turn,0x85ebca6b)});
+    const delay=feederDelay(s,job);
     if(delay<=spare)continue;
     const need=delay-spare;
     options.push({turn:s.turn,from,job,first,last,delay,need,cost:need>10?1:0});
@@ -2016,18 +2079,13 @@ function issueWaitLetter(s){
 function answerWaitLetter(s,accept){
   const a=incomingWait(s);
   if(!a||s.event!==null||typeof accept!=='boolean'||(accept&&s.cash<a.cost))return false;
-  const {from,trust,need}=a;
-  const {legs:[,b]}=itinerary(a.job);
-  const station=stationName(b.from),after=accept?a.yes:a.no;
-  const departure=b.start+(accept?need:0);
+  const answer=rememberWait(s,a,s.player,accept);
+  const {from,trust,need,station,after,number}=answer;
   const cost=accept?a.cost:0;
   s.cash-=cost;
-  s.waitLetter.answer={accept,from,station,number:b.number,need,scheduled:b.start,departure,arrival:b.end+(accept?need:0),trust,after,cost};
-  rememberAid(s,from,s.player,accept?'wait':'noWait',a.last);
-  const why=(accept?'Дождались наших пассажиров':'Отказались задержать поезд')+' · '+station+' · № '+b.number;
-  influence(s,from,s.player,after-trust,why);
+  s.waitLetter.answer={...answer,cost};
   const withdrawn=reviewProposal(s);
-  record(s,station+' · № '+b.number+(accept?' задержан на '+need+' мин.':' отправлен по расписанию.')+
+  record(s,station+' · № '+number+(accept?' задержан на '+need+' мин.':' отправлен по расписанию.')+
     ' Отношение ППК «'+houses[from].short+'» к вам '+scoreText(trust)+' → '+scoreText(after)+'.'+
     (withdrawn?' Приглашение отозвано.':''));
   return true;
@@ -2039,8 +2097,7 @@ function departureStatus(s,owner=s.owner){
   const ready=a.end+c.delay+t.walk+interchangeMinutes;
   const need=Math.max(0,ready-b.start);
   const own=id===s.player,reply=c.replies?.[id];
-  const trust=attitude(s,id,s.player),memory=aidMemory(s,id,s.player).total;
-  const limit=Math.max(0,Math.min(45,5+Math.floor((trust+memory)/2)));
+  const {trust,memory,limit}=waitPolicy(s,id,s.player);
   const held=need&&(own||reply?.yes)?need:0;
   const canAsk=!!need&&!own&&!reply?.yes&&(!reply||limit>reply.limit);
   return {k,id,own,reply,trust,memory,limit,canAsk,need,held,ok:need===held,
@@ -4023,6 +4080,29 @@ function waitReceipt(r){
     ${r.cost?' Расходы — '+r.cost+' млн ₽.':''}
     <br>Отношение ППК «${houses[r.from].short}» к вам ${scoreText(r.trust)} → ${scoreText(r.after)}</div>`;
 }
+function rivalDispatches(m,locked=false){
+  const replies=m?.rivalWaits;
+  if(!replies?.length)return '';
+  const held=replies.filter(r=>r.accept).length;
+  return `<details class="rivalDispatches" ${replies.length===1?'open':''}>
+    <summary>Пересадки соперников · ${replies.length}
+      <span>Дождались · ${held}　Отказали · ${replies.length-held}</span>
+    </summary>
+    ${replies.map(r=>{
+      const from=houses[r.from],to=houses[r.to],p=r.policy;
+      const result=r.accept?'подождала '+spanMinutes(r.need):'отказала';
+      return `<section>
+        <b>${esc(r.via)} · № ${esc(r.feeder)} → № ${esc(r.number)}</b>
+        <div>${swatch(from)}ППК «${from.short}» просила подождать ${spanMinutes(r.need)}.<br>
+          ${swatch(to)}ППК «${to.short}» <strong class="${r.accept?'agreed':'refused'}">${result}</strong>.</div>
+        <div class="hint">Опоздание +${r.delay} мин${r.walk?' · пешком '+spanMinutes(r.walk):''}.
+          Отправление ${r.accept?time(r.scheduled)+' → '+dispatchTime(r.departure,r.scheduled):'по графику в '+time(r.scheduled)} мск.</div>
+        <div class="hint">Предел ожидания — ${spanMinutes(p.limit)}. Отношение диспетчера ${scoreText(p.trust)}, память о помощи ${scoreText(p.memory)}.</div>
+        ${locked?'<b>':`<button data-pair="${r.from}" data-focus="${r.to}">`}Отношение просителя <span>${scoreText(r.trust)} → ${scoreText(r.after)}</span>${locked?'</b>':icon('chev')+'</button>'}
+      </section>`;
+    }).join('')}
+  </details>`;
+}
 function waitTelegram(){
   const a=incomingWait(s);
   if(!a)return waitReceipt(s.waitLetter?.answer);
@@ -4123,6 +4203,7 @@ function reports(){
     ${connectionHint()}
     ${serviceLine()}
     ${s.lastMonth?'<button class="secondary" data-do="recap">'+icon('log')+'Итоги хода · '+month(s.lastMonth.turn)+' →</button>':''}
+    ${rivalDispatches(s.lastMonth)}
     ${aidReminder()}
     <p>${risk.length?'Защитите свою ветку или попросите помощи. Если подход открыт, можно забрать его и сорвать заявку. '+(risk.some(p=>p.joint)?'С участниками коалиции против вас договориться нельзя.':'Можно также заключить договор с соперником.'):'В этом месяце никто не претендует на ваши ветки.'}</p>
     ${s.proposal||coalition(s)?'<button class="secondary" data-do="talks">'+icon('pact')+(s.proposal?'Телеграмма от ППК «'+houses[s.proposal.from].short+'»':'Цель коалиции — '+houses[coalition(s).target].name)+'</button>':''}
@@ -4184,6 +4265,7 @@ function help(){
   dialog('Как играть',`
     <p><b>${houses[s.player].name}.</b> ${s.free?'Цель — объединить все доступные ветки ('+target(s)+').':'Для победы нужно '+target(s)+' веток за '+modes[s.mode].months+' ходов. На старте у вас '+s.start+'.'}</p>
     <h3>Последняя пересадка</h3>
+    <p>В «Большой игре» диспетчеры других ППК тоже договариваются между собой после торгов. Если опоздание съело запас времени, отправитель просит задержать последний поезд. Принимающая ППК учитывает своё отношение к просителю и прежнюю помощь. Согласие улучшает отношение просителя на 8, отказ ухудшает на 6. Подробности — в разделе «Пересадки соперников» в итогах и сводке.</p>
     <p>Другие ППК тоже могут попросить задержать ваш последний поезд. Кнопка «Просят ждать» откроет телеграмму. Задержка до 10 минут бесплатна, дольше — 1 млн ₽. Действия не расходуются. Согласие улучшит отношение просителя на 8, отказ ухудшит на 6. Ответ останется в памяти о помощи. Если промолчать, поезд уйдёт вовремя без изменения отношений.</p>
     <p>Первая электричка иногда опаздывает. К прибытию прибавляются время перехода и 5 минут на посадку. Если запаса мало, в заказе или перед концом хода бесплатно попросите диспетчера последней электрички подождать. Опоздания моделируются в игре.</p>
     <p>Решает владелец первого перегона после пересадки с учётом торгов. Ваш диспетчер ждёт автоматически. У другой ППК предел ожидания зависит от отношения к вам и памяти о помощи. После отказа можно улучшить отношения и спросить снова. При смене владельца нужно согласие нового диспетчера. Задержка действует только на одну поездку.</p>
@@ -4355,6 +4437,7 @@ function recap(){
     <h3>Ходы соперников${others.length?' · '+others.length:''}</h3>
     ${others.length?others.slice(0,3).map(transfer).join(''):'<p>Между собой ППК веток не перехватили.</p>'}
     ${others.length>3?`<details class="moreMoves"><summary>Ещё ${others.length-3} · показать все</summary>${others.slice(3).map(transfer).join('')}</details>`:''}
+    ${rivalDispatches(m,locked)}
     ${risk.length?`<div class="nextRisk">${icon('alert')}<b>Под угрозой в этом ходу · ${risk.length}</b></div>
       ${risk.map(p=>line(p.k,company(p.id)+(p.reclaim?' · реванш':' · заявка')+(cover(s,p.from)?' · подход защищён':''))).join('')}`:''}
     <div class="recapFoot">
