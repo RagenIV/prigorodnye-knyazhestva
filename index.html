@@ -535,6 +535,72 @@ button{touch-action:manipulation}
 .pressText .pressSource{font-size:13px}
 #sheet .secondary+.secondary{margin-top:8px}
 .smokeGame{font-size:14px}
+dialog:has(.dnoGame){max-height:96dvh;max-width:min(96vw,510px);overscroll-behavior:contain}
+#sheet:has(.dnoGame){padding:14px 16px 0}
+#sheet:has(.dnoGame) .sectionTitle{padding-bottom:0;margin-bottom:11px;border:0}
+#sheet:has(.dnoGame) h2{font-size:clamp(22px,6.5vw,26px);line-height:1.1}
+.dnoGame{font-size:14px;padding-bottom:12px}
+.dnoGame:has(.dnAction){padding-bottom:0}
+.dnoArt{width:100%;border-radius:8px}
+.dnStamp{color:#9d4227;font-weight:750;font-size:12px;letter-spacing:1px;text-transform:uppercase;margin:14px 0 6px}
+#sheet .dnoGame h3{margin:5px 0;font-size:23px}
+#sheet .dnoGame p{margin:7px 0 12px}
+.dnRules{border-block:1px solid var(--edge);padding:12px 0;display:grid;gap:12px;margin-bottom:14px}
+.dnRules>div{display:grid;grid-template-columns:40px 1fr;gap:10px;align-items:start;font-size:13px}
+.dnRules strong{display:block;font-size:14px}
+.dnRules b{background:#244855;color:var(--paper);font-size:19px;text-align:center;border-radius:20px;line-height:40px}
+.dnBar,.dnTotals,.dnHead{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:13px}
+.dnBar{margin-bottom:8px}
+.dnBar span{color:#66665a}
+.dnBoard{background:#203f49;border-radius:8px;overflow:hidden}
+.dnTotals{padding:7px 12px;background:#142e36;color:#cee3e1;font-size:13px}
+.dnTotals b{color:var(--paper);font-size:14px}
+.dnoMap{background:linear-gradient(90deg,transparent 95%,#fbefd508 95%),linear-gradient(0deg,transparent 95%,#fbefd508 95%);background-size:24px 24px;font-size:13.5px;font-weight:600;width:100%;max-height:190px}
+.dnMotion{animation:dnMove 2.4s linear infinite}
+.dnoMap [data-dn-stop]{cursor:pointer;touch-action:manipulation}
+.dnoMap [data-dn-stop]:is(:focus-visible,[aria-pressed=true]) circle:first-child{stroke:white;stroke-width:3}
+.dnFocus{display:flex;align-items:flex-start;justify-content:space-between;background:#142e36;color:#fff8e8;font-size:13px;padding:2px 8px}
+.dnFocus button{width:34px;height:34px;font-size:24px;flex:none}
+.dnFocus b{color:#ffd087}
+@keyframes dnMove{to{stroke-dashoffset:-54}}
+@media(prefers-reduced-motion:reduce){.dnMotion{animation:none}}
+.dnBrief{font-size:13px;margin:10px 0;line-height:1.34}
+.dnBrief b{font:700 18px/1.1 Georgia,serif}
+.dnBrief span{font-size:12px;color:#265943;float:right}
+.dnBrief div{margin-top:4px}
+.dnHead{font-weight:700;font-size:14px;padding:7px 0;border-top:1px solid var(--edge)}
+.dnHead span{font-weight:500;font-size:12px;color:#7a4e21}
+.dnPicks{display:grid;gap:5px}
+.dnPick{border-radius:6px;background:#f2ebdb;border:1px solid #cec4aa;display:grid;grid-template-columns:22px 1fr auto;gap:8px;text-align:left;padding:7px 9px;line-height:1.25;font-size:12px;color:#54574f}
+.dnPick .dnCircle{display:grid;place-items:center;border-radius:50%;width:22px;height:22px;color:#245454;font-size:19px;border:1px solid #778881}
+.dnPick b{display:block;font-size:14px;color:var(--ink);margin-bottom:3px}
+.dnRight{text-align:right;white-space:nowrap}
+.dnRight b{font-size:13px}
+.dnPick[aria-pressed=true]{background:#e1ecdc;border-color:#27715f}
+.dnPick[aria-pressed=true] .dnCircle{background:#185849;color:white;border:0;font-size:14px}
+.dnPick[aria-pressed=true] .dnRight b{color:#185849}
+.dnLate{color:#a63720;font-weight:700}
+#dnExtend{min-height:40px;background:#f8e6ca;border:1px solid #cb9757;font-size:13px;color:#803817;font-weight:bold;border-radius:6px;padding:4px 8px}
+#dnExtend[aria-pressed=true]{color:#175445;background:#dfece3;border-color:#7b9889}
+.dnInfo{border-top:1px solid var(--edge);font-size:13px}
+.dnInfo summary{padding:12px 1px;color:#235550;font-weight:650;cursor:pointer}
+.dnInfo .dnRules{border:0;padding-top:2px}
+.dnEntry{padding:9px 0;border-top:1px dotted var(--edge)}
+.dnTrip{border-left:2px solid #7c9a90;margin:6px 0;padding-left:8px}
+.dnMissing{padding:7px;background:#efe5d0;margin-bottom:7px}
+.dnAction{position:sticky;bottom:0;background:var(--paper);padding:7px 0 10px;border-top:1px solid var(--edge);box-shadow:0 -6px 7px -5px #1c352c29;text-align:center;font-size:13px}
+.dnAction button{margin-top:5px}
+.dnFine{text-align:center;font-size:12px;color:#68675a;padding:8px 0}
+.dnWarning{background:#ffe3c7;font-size:12px;color:#8b341f;padding:5px;margin-bottom:4px}
+@media(max-width:375px){
+ #sheet:has(.dnoGame){padding:10px 10px 0}
+ .dnPick{font-size:11px;gap:5px;padding:8px 6px}
+ .dnPick b,.dnBar,.dnTotals,.dnTotals b{font-size:12px}
+ .dnRight b{font-size:11px}
+ .dnTotals{padding:6px}
+ .dnHead{font-size:13px}
+ .dnStamp{font-size:11px;letter-spacing:.55px}
+}
 .shiftHeading,.forecast,.assignment{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .shiftHeading{font-size:13px}
 .clipping{background:#ede4d1;padding:9px 11px;font:15px/1.26 Georgia,serif;border-left:3px solid #ad6844;margin-top:10px}
@@ -2637,6 +2703,336 @@ function smokeCampaign(){
 
 </script>
 <script>
+// 6–12 February 2015. Endpoints and service days are from the timetable
+// announced on 5 February. Intermediate stops follow the game's tutu snapshot.
+// Passenger requests, funding and the optional extra hour are fictional.
+const dnoPairs={
+  west:[6657,6658,5835,8120,'08:25','11:15','17:50','20:34'],
+  east:[6660,6659,8120,5835,'08:15','11:11','17:12','20:09'],
+  north:[6953,6954,1234,5835,'09:29','12:36','16:14','20:18'],
+  south:[6516,6515,7522,5835,'08:07','12:36','13:12','17:33','пн–пт'],
+  down:[6511,6512,5835,7522,'08:20','12:57','15:41','20:27','вт–пт'],
+  local:[6651,6664,358,5835,'07:08','07:51','21:00','21:40','чт']
+};
+const dnoStops=[8120,9129,8878,5835,1234,1347,1365,7084,7305,7522,358];
+const dnoName=id=>id===8120?'Псков':stationName(id);
+const dnoDays=[
+  {date:'Пт, 6 февраля',title:'Первый день движения',
+    brief:'Рабочим из Порхова и Карамышева нужно в Псков. На севере уже ждут поезд до Дно.',
+    groups:{west:[8878,9129],north:[1234,1365],east:[8120],south:[7084,7305]},long:[7305]},
+  {date:'Сб, 7 февраля',title:'Билеты только туда',
+    brief:'На юг утром уходит № 6511. Обратного № 6512 в субботу нет. В заказе остались три пары.',
+    groups:{east:[8120,8878,9129],north:[1347,1365],west:[5835]}},
+  {date:'Вс, 8 февраля',title:'К вечерней смене',
+    brief:'В Псков едут с трёх станций. Встречная просьба из Пскова требует другого состава.',
+    groups:{north:[1234,1347],west:[5835,8878,9129],east:[8120]}},
+  {date:'Пн, 9 февраля',title:'Тридцать шесть минут',
+    brief:'На приём в Дно нужен час с половиной. Область может оплатить час ожидания № 6515 или третью пару.',
+    groups:{south:[7522,7084,7305],east:[8120,9129],west:[8878],north:[1365]},long:[7522,7084]},
+  {date:'Вт, 10 февраля',title:'В обе стороны',
+    brief:'Вернулась пара до Новосокольников. Заявок поровну. Сверьтесь с журналом, кто ещё ни разу не уехал.',
+    groups:{down:[7084,7305],west:[5835,9129],north:[1347,1234],east:[8120,8878]}},
+  {date:'Ср, 11 февраля',title:'Успеть к почтовому вагону',
+    brief:'На юге нужно забрать почту у вокзала. Хватит и получаса. Из Новосокольников это последняя заявка.',
+    groups:{north:[1365,1347],east:[8120,9129],south:[7084,7305,7522],west:[8878,5835]}},
+  {date:'Чт, 12 февраля',title:'По четвергам',
+    brief:'Жителям Морино надо в Псков. Назначьте подвоз до Дно и пару до Пскова. Обе пересадки проверим по расписанию.',
+    groups:{local:[358],west:[8878,5835],down:[7084,7305],north:[1234,1365]}}
+];
+const dnoGoal=34,dnoGrants=3;
+const dnoSchedule=new Map();
+function dnoRun(number,from,to,start,end){
+  const key=number+'@'+from;
+  if(dnoSchedule.has(key))return dnoSchedule.get(key);
+  const toMinutes=str=>Number(str.slice(0,2))*60+Number(str.slice(3));
+  const begin=toMinutes(start),finish=toMinutes(end);
+  const stops=RF.trips.find(([n,,,p])=>+n===number&&p[0][0]===from&&p.at(-1)[0]===to)[3];
+  const t0=stops[0][2],duration=stops.at(-1)[1]-t0;
+  const times=new Map(stops.map(([id,arr,dep])=>[id,begin+Math.round(((arr??dep)-t0)/duration*(finish-begin))]));
+  dnoSchedule.set(key,times);
+  return times;
+}
+function dnoJourney(day,k,origin,extend){
+  const [a,b,from,to,t1,t2,t3,t4]=dnoPairs[k];
+  const out=dnoRun(a,from,to,t1,t2),back=dnoRun(b,to,from,t3,t4);
+  const wait=k==='south'&&extend?60:0;
+  let target=to,arrival=out.get(to),leave=back.get(to)+wait,changes=[];
+  if(k==='local'){
+    const [n,m,u,v,s1,s2,s3,s4]=dnoPairs.west;
+    const there=dnoRun(n,u,v,s1,s2),home=dnoRun(m,v,u,s3,s4);
+    changes=[there.get(u)-arrival,leave-home.get(u)];
+    target=v;arrival=there.get(v);leave=home.get(v);
+  }
+  const minutes=k==='south'?(day.long?.includes(origin)?90:30):90;
+  return {origin,target,start:out.get(origin),end:back.get(origin)+wait,arrival,leave,changes,
+    minutes,spare:leave-arrival-minutes};
+}
+function dnoPlan(index,order,grants){
+  const day=dnoDays[index],pairs=order?.pairs;
+  if(!day||!Array.isArray(pairs)||new Set(pairs).size!==pairs.length||
+    pairs.some(k=>typeof k!=='string'||!Object.hasOwn(day.groups,k))||typeof order.extend!=='boolean')return null;
+  if(order.extend&&(!pairs.includes('south')||!day.long))return null;
+  const cost=Number(order.extend)+Math.max(0,pairs.length-2);
+  if(cost>1||cost>grants)return null;
+  const tickets=Object.entries(day.groups).flatMap(([k,list])=>list.map(id=>{
+    const trip=dnoJourney(day,k,id,order.extend);
+    const issue=!pairs.includes(k)?'Нет пары':k==='local'&&!pairs.includes('west')?'Нет пары до Пскова':
+      trip.changes.some(m=>m<interchangeMinutes)?'Нет пересадки':trip.spare<0?'Мало времени':'';
+    return {...trip,k,issue};
+  }));
+  const served=tickets.filter(t=>!t.issue).map(t=>t.origin);
+  return {tickets,served,score:served.length,cost};
+}
+// Only decisions are persisted. Recompute costs and results, including
+// previous days, so a damaged save cannot mint grants or duplicate points.
+function dnoWeek(log){
+  if(!Array.isArray(log)||log.length>dnoDays.length)return null;
+  const reached=new Set(),days=[];
+  let grants=dnoGrants,total=0;
+  for(const order of log){
+    const plan=dnoPlan(days.length,order,grants);
+    if(!plan||!plan.score||order.pairs.length<2)return null;
+    for(const id of plan.served)reached.add(id);
+    total+=plan.score;grants-=plan.cost;days.push(plan);
+  }
+  const missing=dnoStops.filter(id=>!reached.has(id));
+  return {days,reached,total,grants,missing,won:log.length===dnoDays.length&&total>=dnoGoal&&!missing.length};
+}
+
+</script>
+<script>
+// Winter station vignette, separate from the route diagram used to play.
+function dnoPlatform(){
+  const copies=(n,draw)=>Array.from({length:n},(_,i)=>draw(i)).join('');
+  return `<svg class="dnoArt" viewBox="0 0 400 160" role="img" aria-label="Заснеженная станция Дно, на платформе пригородный поезд">
+    <defs>
+      <linearGradient id="dnoSky" x2="0" y2="1"><stop stop-color="#203f50"/><stop offset="1" stop-color="#b1cfca"/></linearGradient>
+      <linearGradient id="dnoGlow"><stop stop-color="#ffdf88"/><stop offset="1" stop-color="#ffecac" stop-opacity="0"/></linearGradient>
+      <g id="dnoPine"><path d="M0 0L-5 11H-3L-8 20H-5L-11 31H11L5 20H8L3 11H5Z"/></g>
+      <g id="dnoCoach">
+        <path fill="#2e5351" d="M0 0h114v48H0z"/><path fill="#bdd3d0" d="M0 0q3-7 9-7h96q7 0 9 7z"/>
+        <path fill="#819e9c" d="M0 0h114v4H0z"/><path fill="#dfa65d" d="M0 30h114v3H0z"/>
+        ${copies(5,i=>`<rect x="${4+18*i}" y="10" width="13" height="14" rx="2" stroke="#17383f" stroke-width="2" fill="${i%3===2?'#a1bab3':'#ffdb8e'}"/>`)}
+        <path stroke="#112e36" stroke-width="2" fill="#1d403e" d="M95 5h15v42H95z"/><path fill="#f5c06f" d="M98 10h9v13h-9z"/>
+      </g>
+    </defs>
+    <path d="M0 0h400v160H0z" fill="url(#dnoSky)"/>
+    <circle cx="316" cy="38" r="18" fill="#ffdf9e"/>
+    ${copies(41,i=>`<use href="#dnoPine" x="${i*10}" y="${46+i*13%19}" fill="${i%2?'#41656a':'#305260'}"/>`)}
+    <path fill="#cadbd7" d="M0 91q200-27 400-7v76H0z"/>
+    <g transform="translate(-53 65)">
+      <use href="#dnoCoach"/><use href="#dnoCoach" x="116"/>
+      <path fill="#9d4534" d="M230 0h35l14 23v25h-49z"/><path fill="#bed2d2" d="M230-1v-6h31q8 0 10 9z"/>
+      <path d="M234 7h28l10 16h-38z" fill="#162e39" stroke="#f4c684" stroke-width="1.5"/>
+      <path d="M250 7l4 16m-22 9h47" stroke="#eec775" stroke-width="3"/>
+      <path d="M234 41h42l7 7h-49z" fill="#192f32"/><circle cx="272" cy="32" r="4" fill="#fff0b7"/>
+    </g>
+    <path d="M218 96l169-18v42z" fill="url(#dnoGlow)" opacity=".5"/>
+    <path d="M0 110l400 6v44H0z" fill="#e9eee6"/><path d="M0 118l400 4m-400 8l400-6" stroke="#8fa8ac" stroke-width="3"/>
+    <path d="M0 160v-20l400-13v33" fill="#95b2b6"/><path d="M0 159l400-28v29" fill="#e9eee6"/>
+    <g stroke="#243a41"><path d="M264 143V60m99 75V60" stroke-width="6"/>
+      <rect fill="#1c3c50" x="250" y="53" width="128" height="49" rx="2"/>
+      <rect x="254" y="57" width="120" height="41" fill="none" stroke="#e9eee6" stroke-width="1.5"/>
+      <path d="M249 53q28-7 61-4t69 1v5H249" fill="#e9eee6" stroke="none"/>
+    </g>
+    <text x="316" y="88" text-anchor="middle" font-family="Arial,sans-serif" font-size="30" font-weight="900" fill="white" letter-spacing="5">ДНО</text>
+    <g fill="#17323a"><path d="M39 160V32q0-7 8-7h26v4H48q-4 0-4 5v126zM58 36l7-9h9l7 9z"/>
+    <path d="M56 37h26" stroke="#ffd280" stroke-width="4"/></g>
+    ${copies(104,i=>`<circle cx="${(i*179+17)%401}" cy="${(i*i*7+19*i)%157}" r="${i%3*.43+.55}" fill="white" opacity=".78"/>`)}
+  </svg>`;
+}
+function dnoDiagram(plan,pairs,selected){
+  // Positions deliberately spread out short sections around the junction.
+  const pos={
+    8120:[17,83,12,70],9129:[86,83,47,105],8878:[155,83,129,70],5835:[220,83,195,66],
+    1234:[262,15,275,20],1347:[244,37,258,42],1365:[230,58,244,63],
+    7084:[220,109,233,114],7305:[208,131,221,136],7522:[192,153,205,158],
+    358:[350,83,310,105]
+  };
+  const paths=[
+    [['west','east'],'M17 83H220'],[['north'],'M220 83L230 58L244 37L262 15'],
+    [['south','down'],'M220 83V109L208 131L192 153'],[['local'],'M350 83H220']
+  ];
+  const stations=dnoStops.map(id=>{
+    const [x,y,tx,ty]=pos[id],t=plan.tickets.find(t=>t.origin===id);
+    const fill=!t?'#94b0b2':t.issue?'#ffd087':'#94e2bb';
+    return `<g ${t?`data-dn-stop="${id}" role="button" aria-label="Заявка · ${esc(dnoName(id))}" tabindex="0" aria-pressed="${selected===id}"`:''}>
+      <circle cx="${x}" cy="${y}" r="${t?7:4.5}" fill="${fill}" stroke="#19363e" stroke-width="2"/>
+      ${t?`<path transform="translate(${x} ${y})" d="${t.issue?'M-3 0h6':'M-3 0l2 2 4-4'}" fill="none" stroke="#173538" stroke-width="2"/>`:''}
+      <text x="${tx}" y="${ty}" fill="${t?fill:'#d1dfde'}">${esc(dnoName(id))}</text>
+      ${t?`<circle cx="${x}" cy="${y}" r="11" fill="transparent"/>
+        <rect x="${tx-3}" y="${ty-16}" width="${Math.min(370-tx,7.8*dnoName(id).length+6)}" height="22" fill="transparent"/>`:''}</g>`;
+  }).join('');
+  const routes=paths.map(([keys,d])=>{
+    const active=keys.some(k=>pairs.includes(k));
+    return `<path d="${d}" stroke="${active?'#8ce5c0':'#729399'}" stroke-width="${active?5:3}" ${active?'':'stroke-dasharray="5 4"'}/>
+      ${active?`<path class="dnMotion" d="${d}" stroke="#fffceb" stroke-width="3" stroke-dasharray="7 47"/>`:''}`;
+  }).join('');
+  return `<svg viewBox="0 0 370 170" class="dnoMap" fill="none" role="group" aria-label="Заявки на станциях. Выполнено ${plan.score} из ${plan.tickets.length}">
+    ${routes}${stations}
+    <g font-size="12" font-weight="400"><text x="14" y="129" fill="#ffd087">−  Ждут рейс</text>
+    <text x="14" y="147" fill="#94e2bb">✓  Туда и обратно</text></g>
+  </svg>`;
+}
+function dnoCampaign(){
+  const slot=storage+'.dno.v1',box=$('sheet');
+  const empty=()=>({pairs:[],extend:false});
+  let log=[],order=empty(),failed=false,started=false,selected=null;
+  try{
+    const savedGame=JSON.parse(localStorage.getItem(slot));
+    if(savedGame&&dnoWeek(savedGame.log)){
+      log=savedGame.log;started=true;
+      if(dnoPlan(log.length,savedGame.order,dnoWeek(log).grants))order=savedGame.order;
+    }
+  }catch{failed=true}
+  function save(){
+    try{localStorage.setItem(slot,JSON.stringify({log,order}));failed=false}catch{failed=true}
+  }
+  const names=list=>list.map(dnoName).map(esc).join(', ');
+  const history=`<details class="dnInfo"><summary>Что произошло в 2015 году</summary>
+    <p>С 1 февраля в Псковской области отменили все пригородные поезда. Областные власти и перевозчик разошлись в оценке затрат. ${sourceLink(archiveById.get('pskov'))}</p>
+    <p>5 февраля Северо-Западная ППК объявила о назначении ряда поездов с 6 февраля. ${sourceLink({url:'https://luki.ru/velikielukinews/calendar/2015/02/05/',source:'График движения'})}</p>
+    <p>Номера и времена на конечных взяты из февральского графика. Промежуточные остановки из снимка tutu.ru 2026 года, время на них расчётное. Показаны только рейсы по заявкам. Пассажиры, ограничения бюджета и перенос отправления придуманы для игры.</p></details>`;
+  const rules=`<div class="dnRules">
+      <div><b>2</b><span><strong>Пары поездов в день</strong>Выберите, куда отправить утренний и обратный поезда.</span></div>
+      <div><b>${dnoGrants}</b><span><strong>Доплаты на неделю</strong>За одну можно выбрать третью пару или задержать № 6515 на час. В день доступна одна доплата.</span></div>
+      <div><b>${dnoGoal}</b><span><strong>Заявки с 11 станций</strong>Засчитывается поездка туда и обратно с запасом на дела. За неделю помогите каждой станции хотя бы раз.</span></div>
+    </div>`;
+  const warning=()=>failed?'<div class="dnWarning">Сохранение недоступно. Не закрывайте окно до финала.</div>':'';
+  function display(title,html){
+    dialog(title,'<div class="dnoGame">'+html+'</div>');
+  }
+  function intro(){
+    display('Февраль 2015 · Дно',`${dnoPlatform()}
+      <div class="dnStamp">Псковская область　·　6–12 февраля</div>
+      <h3>Поезда возвращаются</h3>
+      <p>В начале февраля в области отменили все пригородные поезда. Теперь движение возобновляют. Вам поручили собрать заказ на неделю, но денег на все рейсы не хватит.</p>
+      ${rules}
+      <button class="primary" id="dnStart">Принять смену ${icon('arrow')}</button>
+      <div class="dnFine">Отдельное сохранение · 7 игровых дней</div>
+      ${history}${warning()}`);
+    $('dnStart').onclick=()=>{save();draw()};
+  }
+  function journal(week){
+    return `<details class="dnInfo" id="dnJournal"><summary>Календарь заявок · все 7 дней</summary>
+      <div class="dnMissing">${week.missing.length?'Ещё не ездили · '+names(week.missing):'Все станции обслужены'}</div>
+      ${dnoDays.map((day,i)=>{
+        const result=week.days[i],list=Object.values(day.groups).flat();
+        return `<div class="dnEntry"><b>${day.date}　${result?result.score+' из '+list.length+(result.cost?' · доплата':''):i===log.length?'Сегодня':''}</b>
+          <div>${result?(result.score===list.length?'Уехали все':'Остались · '+names(list.filter(id=>!result.served.includes(id)))):names(list)}</div>
+          ${!result&&day.groups.local?'<div>Морино → Псков · две пары с пересадкой в Дно</div>':''}</div>`;
+      }).join('')}</details>`;
+  }
+  function finish(week){
+    const record=week.won&&week.total===35;
+    display(week.won?'Заказ выполнен':'Итоги недели',`${dnoPlatform()}
+      <div class="dnStamp">Дно　·　12 февраля 2015</div>
+      <h3>${record?'Лучший возможный результат':week.won?'Сообщение сохранено':'Заказ не выполнен'}</h3>
+      <p>Выполнено заявок — <b>${week.total}</b> при плане ${dnoGoal}. Обслужено станций — <b>${week.reached.size} из 11</b>.</p>
+      ${week.missing.length?'<div class="dnMissing">Без поездки за всю неделю · '+names(week.missing)+'</div>':''}
+      <p>${week.won?'С каждой станции люди смогли хотя бы раз уехать по делам и вернуться домой до полуночи.':
+        week.missing.includes(358)?'У Морино всего один день. Сохраните два места в заказе четверга для подвоза и пересадки до Пскова.':
+        'На севере и юге одна пара может выручить сразу несколько станций. Сравните, сколько заявок добавит доплата сегодня и завтра.'}</p>
+      ${journal(week)}${history}${warning()}
+      <button class="primary" id="dnAgain">Сыграть ещё раз</button>
+      <button class="secondary" data-do="close">Вернуться в основную партию</button>`);
+    $('dnAgain').onclick=restart;
+  }
+  function restart(){
+    log=[];order=empty();selected=null;save();draw();
+  }
+  function ticket(t){
+    return `<div class="dnTrip"><b>${names([t.origin])} → ${names([t.target])} · ${t.issue||'Успевают'}</b>
+      <div>Выехать в ${time(t.start)} · дома в ${time(t.end)}</div>
+      <div>На месте ${time(t.arrival)}–${time(t.leave)} · нужно ${t.minutes} мин${t.spare<0?' · не хватает '+(-t.spare)+' мин':''}</div></div>`;
+  }
+  function timetable(day,plan){
+    return `<details class="dnInfo" id="dnTimes"><summary>Расписание и время на дела</summary>
+      <div class="dnMissing">Время московское. На промежуточных станциях — расчётное.</div>
+      ${Object.keys(day.groups).map(k=>{
+        const [a,b,u,v,t1,t2,t3,t4,freq='ежедневно']=dnoPairs[k];
+        const shifted=order.extend&&k==='south';
+        return `<div class="dnEntry">
+          <b>${names([u])} ⇄ ${names([v])} · ${freq}</b>
+          <div>№ ${a}　${t1} → ${t2}　·　№ ${b}　${shifted?'14:12 → 18:33':t3+' → '+t4}</div>
+          ${k==='local'?'<div>Через Дно на № 6657 и обратно на № 6658. На пересадки 34 и 26 минут.</div>':''}
+          ${plan.tickets.filter(t=>t.k===k).map(ticket).join('')}
+        </div>`;
+      }).join('')}</details>`;
+  }
+  function draw(keep=false){
+    const week=dnoWeek(log),day=dnoDays[log.length];
+    if(!day){finish(week);return}
+    const top=modal.scrollTop,opened=keep?[...box.querySelectorAll('details')].map(d=>d.open):[];
+    const check=choice=>dnoPlan(log.length,choice,week.grants);
+    const plan=check(order),pairs=order.pairs,after=week.grants-plan.cost;
+    const toggle=k=>({pairs:pairs.includes(k)?pairs.filter(v=>v!==k):[...pairs,k],extend:k!=='south'&&order.extend});
+    const buttons=Object.keys(day.groups).map(k=>{
+      const [a,b,u,v,,arr,dep]=dnoPairs[k],on=pairs.includes(k),possible=check(toggle(k));
+      const trips=plan.tickets.filter(t=>t.k===k);
+      const count=trips.filter(t=>!t.issue).length;
+      const long=k==='south'&&day.long;
+      return `<button class="dnPick" data-dn="${k}" aria-pressed="${on}" ${possible?'':'disabled'}>
+        <span class="dnCircle">${on?'✓':'+'}</span>
+        <span><b>${names([u])} → ${names([v])}</b>
+          <span>${trips.map(t=>`<span class="${on&&t.issue?'dnLate':''}">${esc(dnoName(t.origin))}${!week.reached.has(t.origin)?'✦':''}</span>`).join(', ')}</span></span>
+        <span class="dnRight"><b>${on?count+' / '+trips.length:possible?.cost&&!plan.cost?'+ доплата':arr+'–'+dep}</b>
+        <span>№ ${a} / ${b}</span></span>
+      </button>
+      ${on&&long?`<button id="dnExtend" aria-pressed="${order.extend}" ${check({...order,extend:!order.extend})?'':'disabled'}>
+        ${order.extend?'✓ До 14:12 · убрать доплату':'Всего 36 мин · задержать до 14:12 за доплату'}</button>`:''}`;
+    }).join('');
+    const notes=plan.tickets.filter(t=>t.issue&&pairs.includes(t.k)).map(t=>esc(dnoName(t.origin))+' · '+t.issue.toLowerCase());
+    const possibleNew=plan.served.filter(id=>!week.reached.has(id)).length;
+    const earned=log.length?week.days.at(-1).score:0;
+    const last=log.length===dnoDays.length-1;
+    const focused=plan.tickets.find(t=>t.origin===selected);
+    display('Февраль 2015 · Дно',`<div class="dnBar"><b>${day.date}</b><span>День ${log.length+1} / 7</span><b>Доплаты ${after} / ${dnoGrants}</b></div>
+      <div class="dnBoard">
+        <div class="dnTotals"><span>Заявки　<b>${week.total}${plan.score?' + '+plan.score:''} / ${dnoGoal}</b></span>
+          <span>Станции　<b>${week.reached.size}${possibleNew?' + '+possibleNew:''} / 11</b></span></div>
+        ${dnoDiagram(plan,pairs,selected)}
+        ${focused?`<div class="dnFocus">${ticket(focused)}<button id="dnHide" aria-label="Закрыть заявку">×</button></div>`:''}
+      </div>
+      <div class="dnBrief"><b>${day.title}</b>${log.length?`<span>Вчера +${earned}</span>`:''}<div>${day.brief}</div></div>
+      <div class="dnHead">${pairs.length<2?'Выберите две пары':pairs.length===2?'Две пары в заказе':'Три пары в заказе'} <span>✦ Ещё не ездили</span></div>
+      <div class="dnPicks">${buttons}</div>
+      <div class="dnFine">${pairs.length<2?'Справа — время на месте. ':''}Нажмите на станцию с заявкой, чтобы увидеть поездку.</div>
+      ${warning()}
+      ${timetable(day,plan)}${journal(week)}
+      <details class="dnInfo"><summary>Условия заказа</summary>${rules}
+        <button class="secondary" id="dnReset">Начать неделю заново</button></details>${history}
+      <div class="dnAction" aria-live="polite">
+        ${notes.length?'<div class="dnWarning">'+notes.join(' · ')+'</div>':''}
+        <div>${plan.cost?'Заказ с доплатой':pairs.length<2?'Выбрано пар · '+pairs.length+' из 2':after?'Можно добавить пару за доплату':'Доплаты закончились'}</div>
+        <button class="primary" id="dnConfirm" ${pairs.length<2||!plan.score?'disabled':''}>${last?'Подвести итоги':'Отправить поезда'} · ${plan.score} из ${plan.tickets.length} ${icon('arrow')}</button>
+      </div>`);
+    box.querySelectorAll('details').forEach((d,i)=>d.open=!!opened[i]);
+    if(keep)modal.scrollTop=top;
+    box.querySelectorAll('[data-dn-stop]').forEach(g=>{
+      const id=+g.dataset.dnStop;
+      g.onclick=()=>{selected=selected===id?null:id;draw(true);box.querySelector('[data-dn-stop="'+id+'"]').focus({preventScroll:true})};
+      g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();g.onclick()}};
+    });
+    if($('dnHide'))$('dnHide').onclick=()=>{selected=null;draw(true)};
+    $('dnReset').onclick=()=>{if(confirm('Сбросить только кампанию «Февраль 2015. Дно» и начать с 6 февраля?'))restart()};
+    function setOrder(choice,focus){
+      if(!check(choice))return;
+      order=choice;save();draw(true);
+      box.querySelector(focus)?.focus({preventScroll:true});
+    }
+    box.querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>setOrder(toggle(b.dataset.dn),'[data-dn="'+b.dataset.dn+'"]'));
+    if($('dnExtend'))$('dnExtend').onclick=()=>setOrder({...order,extend:!order.extend},'#dnExtend');
+    $('dnConfirm').onclick=()=>{
+      if(!plan.score||pairs.length<2)return;
+      log.push(order);order=empty();selected=null;save();draw();play(392,494,587);
+    };
+  }
+  if(started)draw();else intro();
+}
+
+</script>
+<script>
 // A small railway poster. The train takes the colours of the current concession.
 function railwayPoster(ink,fill){
   const pine=(x,y,h)=>'<path transform="translate('+x+' '+y+') scale('+h/40+')" d="M0 0l-6 15 3-1-7 11 5-1-9 14 13-3v6h2v-6l13 3-9-14 5 1-7-11 3 1z"/>';
@@ -3480,7 +3876,7 @@ function play(...notes){
 const map=makeAtlas($('map'),$('mini'),selectBranch);
 const modal=$('modal');
 function close(){
-  if($('sheet').querySelector('.smokeGame')){
+  if($('sheet').querySelector('.smokeGame,.dnoGame')){
     if(s.end){outcome();return}
     if(s.event!==null){eventDialog();return}
   }
@@ -3494,7 +3890,7 @@ function dialog(title,html,locked=false){
 modal.oncancel=e=>{
   if(s.event!==null||s.end){
     e.preventDefault();
-    if($('sheet').querySelector('.smokeGame'))close();
+    if($('sheet').querySelector('.smokeGame,.dnoGame'))close();
   }
 };
 modal.onclick=e=>{
@@ -3680,6 +4076,7 @@ function showStory(id){
   dialog(a.title,pressText(a)+
     (key?`<button class="secondary" data-go="${key}">${icon('target')}${esc(branches[key].name)}</button>`:'')+
     (a.id==='peat'||a.id==='tula'?'<button class="secondary" data-do="smoke">Кампания «Дым над Мещёрой»</button>':'')+
+    (a.id==='pskov'?'<button class="secondary" data-do="dno">Кампания «Февраль 2015. Дно»</button>':'')+
     '<button class="secondary" data-do="archive">Все истории у путей</button>');
 }
 function serviceLine(){
@@ -4524,12 +4921,14 @@ function outcome(){
     ${s.mode===1?'<p>Выполнено заказов на пересадку — '+(s.connectionsWon||0)+'.'+(s.connection?.accepted&&n&&n<reach(holdingsOf(s))?' При продолжении игры заказ сохранится.':'')+'</p>':''}
     <button class="primary" data-do="new">Новая партия</button>
     <button class="secondary" data-do="smoke">Дым над Мещёрой · отдельная кампания</button>
+    <button class="secondary" data-do="dno">Февраль 2015 · Дно</button>
     ${n&&n<reach(holdingsOf(s))?'<button class="secondary" data-do="continue">Продолжить без срока</button>':''}`,true);
 }
 function newGame(){
   const m=modes[level],keys=initialKeys(draft),limit=reach(keys);
   dialog('Новая партия',`
     <button class="secondary" data-do="smoke">Отдельная кампания · лето 2010</button>
+    <button class="secondary" data-do="dno">Отдельная кампания · Дно, февраль 2015</button>
     <p><b>Ваша компания</b> · число стартовых веток</p>
     <div class="rankings">${houses.map(h=>`<button class="row" aria-pressed="${draft===h.id}" data-draft="${h.id}"><div>${swatch(h)}${h.short}</div><b>${initialKeys(h.id).length}</b></button>`).join('')}</div>
     <p><b>Цель партии</b></p>
@@ -4598,6 +4997,7 @@ function menu(){
     <button class="secondary" data-do="practiceRelay">${icon('train')}Цепочка задержек · тренировка</button>
     <button class="secondary" data-do="new">Новая партия · выбор ППК</button>
     <button class="secondary" data-do="smoke">Дым над Мещёрой · лето 2010</button>
+    <button class="secondary" data-do="dno">Февраль 2015 · Дно</button>
     <button class="secondary" data-do="archive">Истории у путей · ${chronicle.length}</button>
     <button class="secondary" data-do="help">Правила игры</button>
     <button class="secondary" data-do="report">Вестник и сводка</button>
@@ -4815,7 +5215,7 @@ const commands={
     close();pass='connection';render();map.route(itinerary(s.connection.job).legs.flatMap(l=>l.points));
     document.querySelector('aside').scrollTop=0;
   },
-  archive,smoke:smokeCampaign,
+  archive,smoke:smokeCampaign,dno:dnoCampaign,
   replay:()=>showMoves(),
   recap,proceed:()=>{if(s.end)outcome();else if(s.event!==null)eventDialog();else close()},
   sendCrew:()=>reply(true,answerAid),refuseAid:()=>reply(false,answerAid),
@@ -4866,6 +5266,7 @@ document.addEventListener('keydown',e=>{
 });
 map.focus(houses[s.player].home);render();map.reveal(s.selected);
 if(location.hash==='#smoke')smokeCampaign();
+if(location.hash==='#dno')dnoCampaign();
 if(!saved)note('Сохранение недоступно. Прогресс останется только в этой вкладке.');
 
 </script>
