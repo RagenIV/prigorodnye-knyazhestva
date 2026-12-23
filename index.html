@@ -92,6 +92,11 @@ main{display:grid;grid-template-columns:minmax(0,1fr) var(--side);min-height:0}
 #modal:has(.trainDelay){overflow-anchor:none}
 #sheet .trainDelay .primary+.secondary{margin:0}
 .trainDelay button{padding:8px 6px;font-size:13px}
+.waitTelegram{background:#f7edd2;border-color:#bf9e55;color:#483314}
+.waitTelegram strong .swatch{margin-right:6px}
+.waitChoices{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.waitChoices button{display:grid;gap:2px}
+.waitChoices span{font-size:12px;font-weight:500}
 .jobSource{color:var(--soft);text-align:center;padding:5px;border-top:1px solid var(--edge)}
 .jobChoice{display:flex;gap:7px}
 #sheet .jobChoice .primary+.secondary{margin:0;width:auto}
@@ -971,7 +976,7 @@ function aidMemory(s,beneficiary,responder){
   let total=0;
   for(const e of events){
     const age=s.turn-e.turn;
-    const value=e.kind==='refusal'?-14:e.kind==='loan'?4:14;
+    const value=e.kind==='refusal'?-14:e.kind==='noWait'?-6:e.kind==='wait'?6:e.kind==='loan'?4:14;
     total+=age<3?value:age<6?value/2:0;
   }
   return {events,total:Math.max(-28,Math.min(28,total))};
@@ -982,10 +987,11 @@ function recallAid(s,id,requester,attacker){
   if(!impact)return null;
   const direct=impact*ours.total>0;
   const past=(direct?ours:theirs).events.find(e=>s.turn-e.turn<6&&
-    (e.kind==='refusal')===(direct?impact<0:impact>0));
+    (e.kind==='refusal'||e.kind==='noWait')===(direct?impact<0:impact>0));
   const who=direct?requester:attacker;
   const actor=who===s.player?'Вы':'В ППК «'+houses[who].short+'»';
-  const action=past.kind==='loan'?'одолжили нам состав':past.kind==='refusal'?'отказались защитить ветку':
+  const action=past.kind==='wait'?'задержали для нас поезд на ветке':past.kind==='noWait'?'отказались подождать на ветке':
+    past.kind==='loan'?'одолжили нам состав':past.kind==='refusal'?'отказались защитить ветку':
     past.kind==='counter'?'вступились за нас после потери ветки':'помогли нам защитить ветку';
   const note=actor+' '+action+(past.branch?' «'+past.branch+'»':'')+'.';
   return {impact,turn:past.turn,note};
@@ -1716,6 +1722,7 @@ function startGame(player=0,mode=1,seed=Date.now()>>>0){
   s.selected=s.order??houses[player].home;
   s.plans=tenders(s);
   issueConnection(s);
+  issueWaitLetter(s);
   record(s,houses[player].name+' · На старте веток — '+s.start+'. Цель — '+target(s)+'.');
   return s;
 }
@@ -1757,6 +1764,7 @@ function upgradeGame(s){
   }
   reviewProposal(s);
   if(s.lastConnectionTurn==null)issueConnection(s);
+  if(s.waitChecked==null)issueWaitLetter(s);
   if(s.limit!=null)return;
   const keys=holdingsOf(s);
   s.limit=reach(keys);s.start=houses[s.player].keys.length;
@@ -1897,6 +1905,7 @@ function nextTurn(s){
   s.lastMonth={turn:s.turn,gains,restored:restored[s.player],severed:s.severed,total:holdingsOf(s).length,
     stopped:s.plans.filter(p=>old[p.k]===s.player&&s.fresh[p.k]!==s.turn&&!bids.includes(p)).map(p=>({k:p.k,id:p.id}))};
   s.conquests=[];
+  if(s.waitLetter?.turn===s.turn&&s.waitLetter.answer)s.lastMonth.waitAnswer=s.waitLetter.answer;
   settleConnection(s);
   if(s.severed)record(s,'От основной сети отрезано веток — '+s.severed+'. Откройте сводку, чтобы вернуть связь.');
   check(s,true);
@@ -1918,6 +1927,7 @@ function beginMonth(s){
     delete s.connection.replies;
   }
   issueConnection(s);
+  issueWaitLetter(s);
   if(s.turn%3===0)issueEvent(s);
   else record(s,'Сатира · '+quips[(s.turn-1)%quips.length]);
 }
@@ -1965,6 +1975,62 @@ function trainDelay(s){
   const draw={seed:s.seed^0x75616c};
   if(random(draw)>=.4)return 0;
   return 4+Math.floor(random(draw)**2*42);
+}
+// Both dispatchers are identified by the first segment of their respective
+// trains in this itinerary. No walk or skipped section grants control.
+const feederTrips=connections.flatMap(job=>{
+  const {spare}=itinerary(job),first=job[1][0],last=departureBranch(job);
+  return spare<45&&first!==last?[{job,first,last,spare}]:[];
+});
+function incomingWait(s){
+  const a=s.waitLetter;
+  if(!a||a.turn!==s.turn||a.answer||s.end)return null;
+  if(s.owner[a.first]!==a.from||s.owner[a.last]!==s.player||
+    livePlans(s).some(p=>p.k===a.first||p.k===a.last))return null;
+  const trust=attitude(s,a.from,s.player);
+  return {...a,trust,yes:Math.min(100,trust+8),no:Math.max(-100,trust-6)};
+}
+function issueWaitLetter(s){
+  if(s.mode!==1||s.end||s.waitChecked===s.turn)return;
+  s.waitChecked=s.turn;
+  s.waitLetter=null;
+  if(s.lastWaitTurn!=null&&s.turn<=s.lastWaitTurn+1)return;
+  const contested=new Set(livePlans(s).map(p=>p.k));
+  const options=[];
+  for(const {job,first,last,spare} of feederTrips){
+    const from=s.owner[first];
+    if(s.owner[last]!==s.player||from===s.player||contested.has(first)||contested.has(last))continue;
+    // Don't assign a second decision to either service in the player's order.
+    if(s.connection?.job[0].some(r=>job[0].some(t=>r[0]===t[0]&&r[3]===t[3])))continue;
+    const train=job[0][0][0];
+    const delay=trainDelay({seed:s.seed^Math.imul(train+1,0x9e3779b1)^Math.imul(s.turn,0x85ebca6b)});
+    if(delay<=spare)continue;
+    const need=delay-spare;
+    options.push({turn:s.turn,from,job,first,last,delay,need,cost:need>10?1:0});
+  }
+  if(!options.length)return;
+  const fresh=options.filter(a=>a.from!==s.lastWaitFrom);
+  const letter=pick({seed:s.seed^0x71652},fresh.length?fresh:options);
+  s.waitLetter=letter;s.lastWaitTurn=s.turn;s.lastWaitFrom=letter.from;
+}
+function answerWaitLetter(s,accept){
+  const a=incomingWait(s);
+  if(!a||s.event!==null||typeof accept!=='boolean'||(accept&&s.cash<a.cost))return false;
+  const {from,trust,need}=a;
+  const {legs:[,b]}=itinerary(a.job);
+  const station=stationName(b.from),after=accept?a.yes:a.no;
+  const departure=b.start+(accept?need:0);
+  const cost=accept?a.cost:0;
+  s.cash-=cost;
+  s.waitLetter.answer={accept,from,station,number:b.number,need,scheduled:b.start,departure,arrival:b.end+(accept?need:0),trust,after,cost};
+  rememberAid(s,from,s.player,accept?'wait':'noWait',a.last);
+  const why=(accept?'Дождались наших пассажиров':'Отказались задержать поезд')+' · '+station+' · № '+b.number;
+  influence(s,from,s.player,after-trust,why);
+  const withdrawn=reviewProposal(s);
+  record(s,station+' · № '+b.number+(accept?' задержан на '+need+' мин.':' отправлен по расписанию.')+
+    ' Отношение ППК «'+houses[from].short+'» к вам '+scoreText(trust)+' → '+scoreText(after)+'.'+
+    (withdrawn?' Приглашение отозвано.':''));
+  return true;
 }
 function departureStatus(s,owner=s.owner){
   const c=s.connection;
@@ -3348,11 +3414,11 @@ function render(showRecap=false){
   $('alert').innerHTML=icon(risk.length||count?'alert':'log')+'<div><small>'+summary+'</small><strong>'+(risk.length?'Под угрозой <b>· '+risk.length+'</b>':count?'Вернуть связь':'Угроз нет')+'</strong></div>'+icon('chev');
   $('frontier').innerHTML=icon('flag')+'К захвату · '+frontier(s).length;
   const league=coalition(s),hostile=league?.target===s.player;
-  const aid=pendingAid(s),letters=Number(!!aid)+Number(!!s.proposal);
+  const aid=pendingAid(s),wait=incomingWait(s),letters=Number(!!aid)+Number(!!s.proposal)+Number(!!wait);
   $('talks').classList.toggle('pending',!!letters);
   $('talks').classList.toggle('hostile',hostile);
-  $('talks').innerHTML=icon(aid?'shield':'pact')+(aid?'Просят помощи':hostile?'Против вас':league&&!s.proposal?'Коалиция':'Переговоры')+(letters?'<b>'+letters+'</b>':'');
-  $('talks').title=aid?houses[aid.from].name+' просит защиты':s.proposal?'Предложение от «'+houses[s.proposal.from].short+'»':'Переговоры и договоры ППК';
+  $('talks').innerHTML=icon(wait?'train':aid?'shield':'pact')+(wait?'Просят ждать':aid?'Просят помощи':hostile?'Против вас':league&&!s.proposal?'Коалиция':'Переговоры')+(letters?'<b>'+letters+'</b>':'');
+  $('talks').title=wait?houses[wait.from].name+' просит задержать поезд':aid?houses[aid.from].name+' просит защиты':s.proposal?'Предложение от «'+houses[s.proposal.from].short+'»':'Переговоры и договоры ППК';
   $('finish').innerHTML=(s.ap?'Завершить ход':'Дальше')+icon('arrow');
   $('audio').innerHTML=icon(sound?'sound':'mute');$('audio').title=sound?'Выключить звук':'Включить звук';
   $('political').setAttribute('aria-pressed',String(!rails));$('rail').setAttribute('aria-pressed',String(rails));
@@ -3688,7 +3754,7 @@ function relationList(focus=s.player){
 function aidLedger(from,to){
   const {events,total}=aidMemory(s,from,to);
   if(!events.length)return '';
-  const labels={crew:'Защита ветки',refusal:'Отказ в защите',counter:'Ответный захват после потери ветки',loan:'Резервный состав'};
+  const labels={crew:'Защита ветки',refusal:'Отказ в защите',counter:'Ответный захват после потери ветки',loan:'Резервный состав',wait:'Дождались пассажиров',noWait:'Отказ задержать поезд'};
   return `<details class="aidLedger"><summary>${to===s.player?'Ваши ответы и помощь':'Помощь и отказы ППК «'+houses[to].short+'»'} · ${events.length}</summary>
     ${events.map(e=>`<div class="change"><span>Ход ${e.turn} · ${labels[e.kind]}${e.branch?' · '+esc(e.branch):''}</span>
       <b>${s.turn-e.turn>=6?'Архив':s.turn-e.turn>=3?'½':'В силе'}</b></div>`).join('')}
@@ -3949,6 +4015,46 @@ function aidLetter(){
     <div class="hint">После отказа ППК может попросить защиты у другого партнёра. Если промолчать, отношение не изменится.</div>
   </div>`;
 }
+function waitReceipt(r){
+  if(!r)return '';
+  const when=dispatchTime(r.departure,r.scheduled);
+  return `<div class="jobResult ${r.accept?'':'danger'}"><b>${esc(r.station)} · № ${esc(r.number)} · ${when}</b>
+    ${r.accept?'Подождали '+spanMinutes(r.need)+'. Пассажиры успели.':'Отправили по расписанию. Пассажиры не успели.'}
+    ${r.cost?' Расходы — '+r.cost+' млн ₽.':''}
+    <br>Отношение ППК «${houses[r.from].short}» к вам ${scoreText(r.trust)} → ${scoreText(r.after)}</div>`;
+}
+function waitTelegram(){
+  const a=incomingWait(s);
+  if(!a)return waitReceipt(s.waitLetter?.answer);
+  const {legs:[first,last],walk,crossing}=itinerary(a.job);
+  const arrival=first.end+a.delay,ready=last.start+a.need;
+  return `<section class="trainDelay waitTelegram">
+    <div class="delayHead">${icon('train')} Просят задержать поезд</div>
+    <strong>${swatch(houses[a.from])}${houses[a.from].name} · ${esc(stationName(last.from))}</strong>
+    <div>«Наш поезд № ${esc(first.number)} со станции „${esc(stationName(first.from))}“ опаздывает на ${spanMinutes(a.delay)}.
+    ${crossing&&walk?'От станции „'+esc(stationName(first.to))+'“ пассажирам ещё идти '+spanMinutes(walk)+'.':''}
+    Задержите № ${esc(last.number)} на ${spanMinutes(a.need)}, пожалуйста. Это последний прямой поезд до станции „${esc(stationName(last.to))}“».</div>
+    <div class="delayTimes">
+      <span>Прибытие<b>${dispatchTime(arrival,last.start)}</b></span>
+      <span>Ваш поезд<b>${time(last.start)}</b></span>
+      <span>Просят до<b>${dispatchTime(ready,last.start)}</b></span>
+    </div>
+    <div>${journeyDate(last.start)} · МСК · На посадку заложено ${interchangeMinutes} мин.</div>
+    <strong>Как изменится отношение к вам</strong>
+    <div class="waitChoices">
+      <button class="primary" data-do="allowWait" ${s.cash<a.cost?'disabled':''}>Подождать <span>${scoreText(a.trust)} → ${scoreText(a.yes)}</span></button>
+      <button class="secondary" data-do="denyWait">По графику <span>${scoreText(a.trust)} → ${scoreText(a.no)}</span></button>
+    </div>
+    ${s.cash<a.cost?'<strong>Не хватает 1 млн ₽ на задержку.</strong>':''}
+    <div>${a.cost?'Ожидание стоит 1 млн ₽.':'Ожидание бесплатно.'} Ответ не расходует действие. ППК запомнит ваш выбор. Без ответа поезд уйдёт по графику, отношения не изменятся.</div>
+  </section>`;
+}
+function replyWait(accept){
+  const ending=!!modal.querySelector('[data-do="finish"]');
+  if(!answerWaitLetter(s,accept))return;
+  play(330,494);render();
+  if(ending)endPrompt();else talks();
+}
 function talks(){
   const p=s.proposal,c=coalition(s);
   const name=id=>swatch(houses[id])+(id===s.player?'Вы':houses[id].short);
@@ -3992,7 +4098,7 @@ function talks(){
   }
   const start=c?'':`<button class="secondary propose" data-do="chooseTarget" ${summitBlock(s)?'disabled':''}>${icon('pact')}Создать коалицию ${icon('chev')}</button>
     ${summitBlock(s)?'<p class="hint">'+summitBlock(s)+'</p>':''}`;
-  dialog('Переговоры',aidLetter()+rescueButton()+voteResults()+'<div class="talkActions"><button class="secondary" data-do="relations">'+icon('log')+'Отношения ППК</button>'+start+'</div>'+(s.council?alliance+letter:letter+alliance)+'<h3>Договоры между ППК</h3>'+
+  dialog('Переговоры',waitTelegram()+aidLetter()+rescueButton()+voteResults()+'<div class="talkActions"><button class="secondary" data-do="relations">'+icon('log')+'Отношения ППК</button>'+start+'</div>'+(s.council?alliance+letter:letter+alliance)+'<h3>Договоры между ППК</h3>'+
     (agreements.join('')||'<p>Действующих договоров нет.</p>')+
     '<p class="hint">Чтобы предложить свой договор, откройте ветку другой ППК. Подписание стоит 5 млн ₽ и одно действие. Договор действует два хода.</p>');
 }
@@ -4013,6 +4119,7 @@ function reports(){
   const cut=holdingsOf(s).filter(k=>detached(s).has(k));
   const guarded=playable.filter(k=>s.owner[k]!==s.player&&cover(s,k)&&!s.escorts?.[k]&&quote(s,k).source);
   dialog('Диспетчерская сводка',`
+    ${incomingWait(s)?'<button class="secondary" data-do="talks">Просят задержать последний поезд →</button>':''}
     ${connectionHint()}
     ${serviceLine()}
     ${s.lastMonth?'<button class="secondary" data-do="recap">'+icon('log')+'Итоги хода · '+month(s.lastMonth.turn)+' →</button>':''}
@@ -4077,6 +4184,7 @@ function help(){
   dialog('Как играть',`
     <p><b>${houses[s.player].name}.</b> ${s.free?'Цель — объединить все доступные ветки ('+target(s)+').':'Для победы нужно '+target(s)+' веток за '+modes[s.mode].months+' ходов. На старте у вас '+s.start+'.'}</p>
     <h3>Последняя пересадка</h3>
+    <p>Другие ППК тоже могут попросить задержать ваш последний поезд. Кнопка «Просят ждать» откроет телеграмму. Задержка до 10 минут бесплатна, дольше — 1 млн ₽. Действия не расходуются. Согласие улучшит отношение просителя на 8, отказ ухудшит на 6. Ответ останется в памяти о помощи. Если промолчать, поезд уйдёт вовремя без изменения отношений.</p>
     <p>Первая электричка иногда опаздывает. К прибытию прибавляются время перехода и 5 минут на посадку. Если запаса мало, в заказе или перед концом хода бесплатно попросите диспетчера последней электрички подождать. Опоздания моделируются в игре.</p>
     <p>Решает владелец первого перегона после пересадки с учётом торгов. Ваш диспетчер ждёт автоматически. У другой ППК предел ожидания зависит от отношения к вам и памяти о помощи. После отказа можно улучшить отношения и спросить снова. При смене владельца нужно согласие нового диспетчера. Задержка действует только на одну поездку.</p>
     <p>В «Большой игре» раз в три месяца ищем заказ по расписанию tutu.ru. Нужны своя ветка и одна или две недостающие. Золотая кнопка на карте открывает заказ. Принять его или отказаться можно бесплатно до конца хода.</p>
@@ -4240,6 +4348,7 @@ function recap(){
     </div>
     ${lost.map(t=>line(t.k,'Вы → '+company(t.id),'lost')).join('')}
     ${connectionRecap(m,locked)}
+    ${waitReceipt(m.waitAnswer)}
     ${m.stopped.map(t=>line(t.k,'Отбили заявку · '+company(t.id),'held')).join('')}
     ${m.severed?'<p class="broken"><b>Потеряли связь с сетью · '+m.severed+'</b></p>':''}
     ${m.restored?'<p><b>Снова в основной сети · '+m.restored+'</b></p>':''}
@@ -4260,10 +4369,11 @@ function finish(){
 }
 function endPrompt(){
   const risk=threats(s);
-  if(!s.connection&&!risk.length&&!s.ap&&!s.proposal&&!pendingAid(s)){finish();return}
+  if(!s.connection&&!risk.length&&!s.ap&&!s.proposal&&!pendingAid(s)&&!incomingWait(s)){finish();return}
   const timing=s.connection?.accepted&&departureStatus(s,connectionStatus(s,s.connection,livePlans(s)).owner);
   dialog('Завершить ход?',`
     ${delayPanel()}
+    ${waitTelegram()}
     ${connectionHint()}
     ${aidReminder()}
     ${s.proposal?'<button class="secondary" data-do="talks">Предложение от «'+houses[s.proposal.from].short+'» истечёт. Ответить →</button>':''}
@@ -4273,6 +4383,7 @@ function endPrompt(){
     <button class="primary" data-do="finish">${timing&&!timing.ok?'Завершить без пересадки':'Завершить ход'}</button><button class="secondary" data-do="close">Вернуться к карте</button>`);
 }
 const commands={
+  allowWait:()=>replyWait(true),denyWait:()=>replyWait(false),
   askDeparture:()=>handleDelay(false),loanDeparture:()=>handleDelay(true),
   connection:connectionDialog,takeConnection:()=>answerJob(true),skipConnection:()=>answerJob(false),
   jobBranches:()=>modal.querySelector('.jobRows')?.scrollIntoView({block:'center'}),
