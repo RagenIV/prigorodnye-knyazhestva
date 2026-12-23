@@ -104,6 +104,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr) var(--side);min-height:0}
 .crSpread{background:#f9e4c6;color:#67371e}
 .crPath{padding:5px 8px;border-left:3px solid #bf602e;margin:7px 0;font-size:13px}
 .crPath b{display:block}
+.crOption .crDefense,.crReply .crDefense{display:block;margin:4px 0;padding:5px 7px;border-left:3px solid #287052;background:#dfedde;color:#185844;font-weight:600;font-size:13px}
+.crOwnRisk{display:block;margin-top:3px}
 #connection{left:20px;bottom:174px;min-height:37px;gap:7px;padding:0 9px;background:var(--gold);font-size:13px;font-weight:700}
 #connection .ico{width:17px}
 #connection b{border-left:1px solid currentColor;padding-left:8px;font-size:12px}
@@ -2098,11 +2100,12 @@ function crisisGaps(c){
 }
 // The map and settlement use the same forecast. One departure point and one
 // destination per link. A newly affected branch never relays the same wave.
-function crisisSpread(s){
+function crisisForecast(s,covered=null){
   const c=s.crisis;
-  if(!c||s.turn!==c.start+1)return [];
+  if(!c||s.turn<c.start||s.turn>c.start+1)return [];
   const edges=[];
   for(const from of crisisGaps(c)){
+    if(from===covered)continue;
     for(const k of branches[from].neighbors){
       if(!c.keys.includes(k))edges.push({from,k});
     }
@@ -2114,6 +2117,22 @@ function crisisSpread(s){
     if(spread.length===2)break;
   }
   return spread;
+}
+function crisisSpread(s){
+  return s.turn===s.crisis?.start?[]:crisisForecast(s);
+}
+// Removing an origin can redirect the wave through another junction.
+// Count only a net reduction in the responder's exposed lines.
+function crisisProtection(s){
+  const before=crisisForecast(s),saved=[];
+  for(const {from,k} of before){
+    const id=s.owner[k],after=crisisForecast(s,from);
+    const exposed=edges=>edges.filter(edge=>s.owner[edge.k]===id).length;
+    if(exposed(after)<exposed(before)&&!after.some(edge=>edge.k===k)){
+      saved.push({from,k,id,points:s.turn===s.crisis.start?56:72});
+    }
+  }
+  return saved;
 }
 function disruptedBranches(s){
   return s.crisis&&s.turn>s.crisis.start?crisisGaps(s.crisis):[];
@@ -2137,22 +2156,26 @@ function crisisImpact(s,base){
     ap:mine.length&&c.kind==='smoke'?1:0,
     idle:[...new Set(gaps.map(k=>s.owner[k]).filter(id=>id!==s.player))]};
 }
-function crisisInterest(s,from,id){
+function crisisInterest(s,from,id,k,protection=crisisProtection(s)){
   const c=s.crisis;
+  const branch=k??crisisPriority(s,crisisGaps(c),id,protection);
+  const defense=protection.find(t=>t.id===id&&t.from===branch);
   const own=c.keys.some(k=>s.owner[k]===id);
   const nearby=c.keys.some(k=>branches[k].neighbors.some(n=>s.owner[n]===id));
   const local=own?20:nearby?10:0,deal=treaty(s,id,from)?12:0;
   const trust=attitude(s,id,from),memory=aidMemory(s,id,from).total;
   const hostile=crisisMembers(c).some(other=>opponents(s,id,other));
   // Companies can agree to local relief even across coalition lines.
-  const reserve=c.reserve[id],score=trust+memory+local+deal+reserve-(hostile?14:0);
-  return {id,trust,memory,local,deal,reserve,hostile,score,yes:score>=8};
+  const reserve=c.reserve[id],base=trust+memory+local+deal+reserve-(hostile?14:0);
+  const score=base+(defense?.points||0);
+  return {id,k:branch,trust,memory,local,deal,reserve,hostile,base,defense:defense||null,score,yes:score>=8};
 }
-function crisisPartners(s,from){
+function crisisPartners(s,from,k){
   const c=s.crisis;
   if(!c||!crisisMembers(c).includes(from)||!crisisGaps(c).length)return [];
+  const protection=crisisProtection(s);
   return houses.filter(({id})=>!crisisMembers(c).includes(id)&&!c.calls.some(r=>r.id===id)&&
-    holdingsOf(s,id).length).map(({id})=>crisisInterest(s,from,id)).sort((a,b)=>b.score-a.score);
+    holdingsOf(s,id).length).map(({id})=>crisisInterest(s,from,id,k,protection)).sort((a,b)=>b.score-a.score);
 }
 function crisisReply(s,from,reply,k){
   const c=s.crisis,{id,yes}=reply;
@@ -2162,11 +2185,12 @@ function crisisReply(s,from,reply,k){
   rememberAid(s,from,id,yes?'relief':'noRelief',k);
   c.calls.push({...reply,from,k,turn:s.turn,before,after:attitude(s,from,id)});
   record(s,'Штаб · «'+houses[from].short+'» → «'+houses[id].short+'» · '+
-    (yes?'договорились':'отказ')+' · '+branches[k].name+'.');
+    (yes?'договорились':'отказ')+' · '+branches[k].name+'.'+
+    (reply.defense?' Под угрозой у «'+houses[id].short+'» была ветка «'+branches[reply.defense.k].name+'».':''));
   reviewProposal(s);
 }
-function crisisPriority(s,keys,id){
-  return keys.find(k=>s.owner[k]===id)??keys[0];
+function crisisPriority(s,keys,id,protection=crisisProtection(s)){
+  return protection.find(t=>t.id===id&&keys.includes(t.from))?.from??keys.find(k=>s.owner[k]===id)??keys[0];
 }
 // AI dispatchers contact one another, retrying with a different company
 // after a refusal. The last open assignment is kept for a pending human.
@@ -2178,11 +2202,14 @@ function crisisTalks(s){
   while(crisisGaps(c).length>Number(c.invited)&&c.attempts<c.keys.length){
     const from=initiators[c.attempts%initiators.length];
     const options=crisisPartners(s,from).filter(r=>r.id!==s.player);
+    // Ask a threatened operator first when it will actually help, even if
+    // the two dispatchers would ordinarily avoid each other.
     const priority=r=>r.local+r.deal+r.reserve+negotiationScore(s,from,r.id)-(r.hostile?14:0);
-    const reply=options.sort((a,b)=>priority(b)-priority(a))[0];
+    const willing=r=>Number(!!r.defense&&r.yes);
+    const reply=options.sort((a,b)=>willing(b)-willing(a)||priority(b)-priority(a))[0];
     if(!reply)return;
     c.attempts++;
-    crisisReply(s,from,reply,crisisPriority(s,crisisGaps(c),reply.id));
+    crisisReply(s,from,reply,reply.k);
     if(reply.yes)return;
   }
 }
@@ -2215,7 +2242,7 @@ function declineCrisis(s){
 }
 function inviteCrisis(s,id,k){
   if(s.end||s.event!==null||!s.crisis||!crisisGaps(s.crisis).includes(k))return false;
-  const reply=crisisPartners(s,s.player).find(t=>t.id===id);
+  const reply=crisisPartners(s,s.player,k).find(t=>t.id===id);
   if(!reply||reply.id===s.player)return false;
   crisisReply(s,s.player,reply,k);
   return true;
@@ -2228,7 +2255,8 @@ function startCrisis(s,kind,keys,lead){
   record(s,crisisTypes[kind].title+' · под угрозой '+keys.length+' ветки. На подготовку один ход.');
   if(lead!==s.player){
     c.team.push({id:lead,k:crisisPriority(s,keys,lead)});
-    c.invited=!opponents(s,lead,s.player)&&negotiationScore(s,lead,s.player)>=-15;
+    c.invited=crisisProtection(s).some(t=>t.id===s.player)||
+      (!opponents(s,lead,s.player)&&negotiationScore(s,lead,s.player)>=-15);
     crisisTalks(s);
   }
 }
@@ -3335,10 +3363,18 @@ function crisisNotice(locked=false){
   return locked?`<div class="crisisNotice">${body}</div>`:
     `<button class="crisisNotice" data-do="crisis">${icon('alert')}${body}${icon('chev')}</button>`;
 }
+function crisisDefenseText(r,past=false){
+  if(!r.defense)return '';
+  const name=esc(branches[r.defense.k].name);
+  const decisive=r.yes&&r.base<8;
+  const why=decisive?(past?'Помогли ради своей ветки':'Согласятся ради своей ветки'):'Под угрозой своя ветка';
+  return `<span class="crDefense">${why} «${name}» · +${r.defense.points}</span>`;
+}
 function crisisRecord(c){
   return c.calls.map(r=>`<div class="crReply"><b>${houses[r.from].short} → ${houses[r.id].short}</b>
     <span class="${r.yes?'':'crNo'}">${r.yes?'Согласие':'Отказ'} · ${scoreText(r.before)} → ${scoreText(r.after)}</span>
-    <div>${esc(branches[r.k].name)}${r.score!=null?' · оценка '+scoreText(r.score)+' из нужных 8':''}</div></div>`).join('');
+    <div>${esc(branches[r.k].name)}${r.score!=null?' · оценка '+scoreText(r.score)+' из нужных 8':''}</div>
+    ${crisisDefenseText(r,true)}</div>`).join('');
 }
 function crisisReport(c){
   if(!c)return '';
@@ -3365,9 +3401,9 @@ function crisisPanel(k=null){
   const refused=c.calls.some(t=>t.id===s.player&&!t.yes);
   const reason=crisisJoinReason(s);
   const tag=id=>id===s.player?'Вы':houses[id].short;
-  const risk=crisisSpread(s);
-  const target=gaps.includes(k)?k:crisisPriority(s,gaps,s.player);
-  const candidates=crisisPartners(s,s.player);
+  const risk=crisisForecast(s),protection=crisisProtection(s);
+  const target=gaps.includes(k)?k:crisisPriority(s,gaps,s.player,protection);
+  const candidates=crisisPartners(s,s.player,target);
   const phase=stage?'Кризис · месяц '+stage+' из 2':'Предупреждение · один ход';
   const intro=c.invited?'«'+tag(c.lead)+'» зовёт вас в штаб. Выберите ветку для помощи.':
     joined?'Вы в штабе. '+(gaps.length?'Выберите ветку и пригласите партнёра.':'Все ветки получили помощь.'):
@@ -3379,13 +3415,15 @@ function crisisPanel(k=null){
     const member=c.team.find(t=>t.k===key),owner=s.owner[key];
     const label=member?'✓ '+tag(member.id):key===target?'Выбрано':'Выбрать';
     const next=risk.find(t=>t.from===key),added=c.added?.find(t=>t.k===key);
+    const saved=protection.find(t=>t.from===key);
     return `<div class="crSection"><div class="crLine">
       <button class="crMap" data-go="${key}" title="Показать на карте">
         <span>${added?'<strong class="crNo">Новая · </strong>':''}${swatch(houses[owner])}${tag(owner)} · на карте ↗</span><b>${esc(branches[key].name)}</b></button>
       ${member?`<b class="crTeam">${label}</b>`:refused?'<b class="crNo">Нет помощи</b>':
         `<button class="crPick" data-cr-key="${key}" aria-pressed="${key===target}">${label}</button>`}
     </div>
-    ${next?`<button class="crTarget" data-go="${next.k}"><span>Под угрозой → <b>${esc(branches[next.k].name)}</b> · ${tag(s.owner[next.k])}</span>${icon('chev')}</button>`:''}
+    ${next?`<button class="crTarget" data-go="${next.k}"><span>Под угрозой → <b>${esc(branches[next.k].name)}</b> · ${tag(s.owner[next.k])}
+      ${saved?.id===s.player?'<strong class="crOwnRisk">Помощь здесь защитит вашу ветку</strong>':''}</span>${icon('chev')}</button>`:''}
     ${added?`<div class="crOrigin">С ветки «${esc(branches[added.from].name)}»</div>`:''}</div>`;
   }).join('');
   const archive=archiveById.get(type.archive);
@@ -3398,7 +3436,7 @@ function crisisPanel(k=null){
     </div>
     <p>${c.kind==='smoke'?'Из-за дыма нужны дополнительные осмотры путей.':'Регион урезал оплату пригородных рейсов.'}
       ${type.effect} ${stage?'<b>Сейчас · '+crisisStatus(crisisImpact(s))+'</b>':'В этом месяце потерь нет.'}</p>
-    ${risk.length?'<div class="hint">Жёлтый пунктир и треугольники показывают прогноз. Выберите ветку над жёлтой строкой и договоритесь о помощи. Прогноз обновится.</div>':''}
+    ${risk.length?`<div class="hint">${stage?'Жёлтый пунктир и треугольники показывают прогноз.':'В жёлтых строках — предварительный прогноз на случай, если помощь не придёт.'} Выберите ветку над жёлтой строкой. Её соседям может быть выгодно помочь.</div>`:''}
     <div class="crRows">${branchesHTML}</div>
     <div class="hint">Слева владелец, справа участник, который помогает до конца кризиса. На всех затронутых ветках между участниками действует перемирие.</div>
     ${participate?`<button id="crJoin" class="primary" ${reason?'disabled':''}>${!c.team.length?'Создать штаб':type.resource} · ${type.unit}</button>
@@ -3409,11 +3447,13 @@ function crisisPanel(k=null){
       <p class="hint">Для согласия нужно от +8. Просьба бесплатна. Повторный запрос исключён. После ответа ваше отношение к партнёру изменится на +6 за помощь или −4 за отказ.</p>
       ${candidates.map(r=>`<button class="crOption" data-cr-invite="${r.id}">
         <span><b>${swatch(houses[r.id])}${tag(r.id)} · ${scoreText(r.score)}</b>
+        ${crisisDefenseText(r)}
         <span>Отношение ${scoreText(r.trust)} · память ${scoreText(r.memory)} · интерес ${scoreText(r.local)} · договор ${scoreText(r.deal)} · резерв ${scoreText(r.reserve)}${r.hostile?' · конфликт −14':''}</span></span>
         <b class="${r.yes?'':'crNo'}">${r.yes?'Позвать':'Позвать<br>Откажет'}</b></button>`).join('')||'<p>Свободных партнёров нет.</p>'}
     </div>`:''}
     ${c.calls.length?`<details class="crHistory" open><summary>Переговоры · ${c.calls.length}</summary>${crisisRecord(c)}</details>`:''}
     <details class="crHistory"><summary>Последствия и историческая справка</summary>
+      <p>Диспетчер сравнивает прогноз с помощью и без неё. Если помощь уменьшает число его веток под угрозой, готовность растёт на 56 при предупреждении и на 72 в первый месяц перебоев. Ради своих пассажиров ППК может помочь даже противнику.</p>
       <p>На каждую ветку нужен один участник. Каждая ППК отвечает за одну ветку до конца кризиса. Помощь сохраняется при смене владельца. Потери рассчитываются после торгов.</p>
       <p>После первого месяца перебои могут затронуть ещё две соседние ветки, по одной от каждого участка без помощи. Первыми под угрозой оказываются направления с наибольшим числом рейсов. Если договориться обо всех ветках заранее, кризис закончится раньше.</p>
       <p>Единый билет через ветку без помощи не приносит дохода. Конкурент с такой веткой пропускает следующие торги. Владение не меняется автоматически. Помогать могут даже стороны конфликта, но их готовность ниже на 14.</p>
@@ -5379,7 +5419,7 @@ function newGame(){
 function help(){
   dialog('Как играть',`
     <p><b>${houses[s.player].name}.</b> ${s.free?'Цель — объединить все доступные ветки ('+target(s)+').':'Для победы нужно '+target(s)+' веток за '+modes[s.mode].months+' ходов. На старте у вас '+s.start+'.'}</p>
-    ${s.mode===1?'<h3>Кризисный штаб</h3><p>До перебоев есть один ход. Возьмите одну из четырёх веток и позовите партнёров на остальные. Если все ветки получат помощь до конца подготовки, перебоев удастся избежать. Если справитесь за первый месяц, кризис закончится на месяц раньше.</p><p>После первого месяца с веток без помощи кризис может перейти на одну или две соседние. В первую очередь страдают направления с большим числом рейсов. Жёлтый пунктир показывает прогноз, красный — ветки без помощи, зелёный — участки с помощью.</p><p>Без помощи при сокращении заказа вы теряете 2 млн ₽ дохода за ветку каждый месяц. При задымлении потеряете одно действие в следующем месяце, сколько бы ваших веток ни пострадало. У соперника под угрозой следующий тендер. Единый билет через пострадавшую ветку временно не действует.</p>':''}
+    ${s.mode===1?'<h3>Кризисный штаб</h3><p>До перебоев есть один ход. Возьмите одну из четырёх веток и позовите партнёров на остальные. Если все ветки получат помощь до конца подготовки, перебоев удастся избежать. Если справитесь за первый месяц, кризис закончится на месяц раньше.</p><p>После первого месяца с веток без помощи кризис может перейти на одну или две соседние. В первую очередь страдают направления с большим числом рейсов. Жёлтый пунктир показывает прогноз, красный — ветки без помощи, зелёный — участки с помощью.</p><p>Попросите о помощи владельца ветки под угрозой. Если он сможет защитить свои пути, то может согласиться даже при вражде. Решение зависит от того, на какой участок вы зовёте партнёра.</p><p>Без помощи при сокращении заказа вы теряете 2 млн ₽ дохода за ветку каждый месяц. При задымлении потеряете одно действие в следующем месяце, сколько бы ваших веток ни пострадало. У соперника под угрозой следующий тендер. Единый билет через пострадавшую ветку временно не действует.</p>':''}
     <h3>Последняя пересадка</h3>
     <p><b>Сначала договориться, потом задержать.</b> ППК проверяет следующую пересадку заранее. Если пассажиры не успеют, диспетчер узнаёт, готова ли следующая компания ждать. Отказ в конце цепочки может остановить её уже на первой станции. За свой поезд вы решаете сами. Оба варианта можно попробовать в меню «Цепочка задержек · тренировка».</p>
     <p>Когда поезд задерживают, он прибывает на следующие станции с той же задержкой. Каждая пересадка поглощает часть опоздания. Если запаса не хватило, диспетчер просит следующую ППК подождать только недостающие минуты. Учитываются пешие переходы и пять минут на посадку. В цепочке могут участвовать и обычные рейсы. Если очередь дошла до вашего поезда, вы решаете, ждать ли пассажиров.</p>
