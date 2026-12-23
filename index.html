@@ -106,6 +106,19 @@ main{display:grid;grid-template-columns:minmax(0,1fr) var(--side);min-height:0}
 .crPath b{display:block}
 .crOption .crDefense,.crReply .crDefense{display:block;margin:4px 0;padding:5px 7px;border-left:3px solid #287052;background:#dfedde;color:#185844;font-weight:600;font-size:13px}
 .crOwnRisk{display:block;margin-top:3px}
+.crMethods{border-block:1px solid var(--edge);padding:10px 0;margin:10px 0;font-size:13px}
+.crMethods>div{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.crMethods button{display:grid;align-content:space-between;gap:3px;padding:8px 5px;font-weight:700;border:1px solid #9d9f85;border-radius:6px}
+.crMethods button span{font-size:12px;font-weight:500}
+.crMethods [aria-pressed=true]{background:#1c4943;color:#fff7de}
+.crMethods [aria-pressed=true] span{color:#ffda90}
+#sheet .crMethods p,.crJoint{padding:8px;background:#f3e5c4;border-radius:6px;margin:8px 0 0;font-size:13px}
+#sheet .crMethods .crSuccess,.crJoint{background:#dcecd9;color:#174637;margin-top:0}
+#sheet .crMethods>div+.crSuccess{margin-top:8px}
+.crMap .crItem,.crReply .crItem{color:#874222;font-size:12px;font-weight:500}
+.crLine{overflow-wrap:anywhere}
+.crLine .crMap{min-width:0}
+.crJoint{margin:6px 0}
 #connection{left:20px;bottom:174px;min-height:37px;gap:7px;padding:0 9px;background:var(--gold);font-size:13px;font-weight:700}
 #connection .ico{width:17px}
 #connection b{border-left:1px solid currentColor;padding-left:8px;font-size:12px}
@@ -2172,22 +2185,70 @@ function decide(s,i){
 // Disruptions use a separate draw: opening the panel or reloading never
 // changes the location, tenders or the train delay for a service.
 const crisisTypes={
-  cuts:{title:'Сокращение заказа',short:'Отмена рейсов',archive:'pskov',cost:2,
+  cuts:{title:'Сокращение заказа',short:'Отмена рейсов',archive:'pskov',cost:2,loss:2,
+    story:'Регион урезал оплату пригородных рейсов.',
     resource:'Оплатить рейсы',unit:'2 млн ₽',effect:'За каждую свою ветку без помощи вы теряете 2 млн ₽ дохода за месяц.'},
-  smoke:{title:'Задымление путей',short:'Задымление',archive:'peat',cost:0,
-    resource:'Выслать бригаду',unit:'1 действие',effect:'Если хотя бы одна ваша ветка останется без бригады, в следующем месяце у вас будет на одно действие меньше.'}
+  smoke:{title:'Задымление путей',short:'Задымление',archive:'peat',cost:0,apLoss:1,
+    story:'Из-за дыма нужны дополнительные осмотры путей.',
+    resource:'Выслать бригаду',unit:'1 действие',effect:'Если хотя бы одна ваша ветка останется без бригады, в следующем месяце у вас будет на одно действие меньше.'},
+  sochi:{title:'После финала',short:'Зрители',archive:'sochi',loss:2,
+    story:'После соревнований зрители заполнили платформы. На вывоз приходится заказывать автобусы.',
+    effect:'За каждую свою ветку без помощи вы потеряете 2 млн ₽ в месяц.',
+    methods:[{resource:'Подать состав',cost:3},{resource:'Организовать посадку',cost:0}],
+    joint:'Челночный рейс',benefit:'Вместе две ППК возьмут ещё одну свободную ветку с наибольшим числом рейсов.'},
+  mcd:{title:'Приложите карту',short:'Турникеты',archive:'diameters',apLoss:1,
+    story:'После перехода на новый тариф пассажиры застряли у турникетов. Очереди растут с каждой электричкой.',
+    effect:'Если на вашей ветке останется очередь, в следующем месяце у вас будет на одно действие меньше.',
+    methods:[{resource:'Привезти валидаторы',cost:2},{resource:'Развернуть турникеты',cost:0}],
+    joint:'Свободный проход',benefit:'Вместе две ППК не дадут очередям перекинуться на соседние ветки. Уже возникшие очереди останутся.'},
+  finds:{title:'Бюро находок',short:'Находки',archive:'finds',loss:1,
+    story:'После сбоя в бюро находок пассажиры звонят сразу нескольким перевозчикам. На каждой ветке скопились заявки.',
+    effect:'За каждую свою ветку без помощи вы потеряете 1 млн ₽ в месяц. Другие владельцы в зоне снизят отношение к ППК с открытыми заявками на 4 за месяц.',
+    methods:[{resource:'Открыть общую базу',cost:1},{resource:'Обзвонить бригады',cost:0}],
+    joint:'Единый розыск',benefit:'Вместе две ППК защитят всех владельцев от потери репутации. Обработка оставшихся заявок по-прежнему стоит денег.'}
 };
-function crisisGaps(c){
-  return c.keys.filter(k=>!c.team.some(t=>t.k===k));
+const crisisItems=['Банка помидоров','Мотошлем','Лошадка на палке','Пакет бород','Самовар','Рыцарский щит'];
+function crisisMethod(c,method){
+  const type=crisisTypes[c.kind];
+  if(!type.methods)return type;
+  return Number.isInteger(method)?type.methods[method]:null;
 }
+function crisisSuggested(c){
+  return c.team.length&&!c.joint&&crisisTypes[c.kind].methods?1-c.team[0].method:0;
+}
+// Lock in the extra service at the time the second role is filled. It stays
+// on that branch when ownership changes and never creates an extra voter.
+function crisisCombo(c,k,method){
+  if(!crisisTypes[c.kind].methods||c.joint||!c.team.some(t=>t.method!==method))return null;
+  const combo={};
+  if(c.kind==='sochi'){
+    combo.extra=crisisGaps(c).filter(key=>key!==k).sort((a,b)=>branches[b].trips-branches[a].trips)[0]||null;
+  }
+  return combo;
+}
+function crisisAssign(s,id,k,method){
+  const c=s.crisis,type=crisisTypes[c.kind],combo=crisisCombo(c,k,method);
+  c.team.push(type.methods?{id,k,method}:{id,k});
+  if(combo){
+    c.joint=combo;
+    record(s,'Штаб · '+type.joint+(combo.extra?' · '+branches[combo.extra].name:'')+'.');
+  }
+}
+const crisisHelped=(c,k)=>k===c.joint?.extra||c.team.some(t=>t.k===k);
+function crisisGaps(c){
+  return c.keys.filter(k=>!crisisHelped(c,k));
+}
+const crisisCovered=c=>c.keys.length-crisisGaps(c).length;
 // The map and settlement use the same forecast. One departure point and one
 // destination per link. A newly affected branch never relays the same wave.
-function crisisForecast(s,covered=null){
+function crisisForecast(s,covered=null,method=0){
   const c=s.crisis;
   if(!c||s.turn<c.start||s.turn>c.start+1)return [];
+  const combo=c.joint||(covered&&crisisCombo(c,covered,method));
+  if(c.kind==='mcd'&&combo)return [];
   const edges=[];
   for(const from of crisisGaps(c)){
-    if(from===covered)continue;
+    if(from===covered||from===combo?.extra)continue;
     for(const k of branches[from].neighbors){
       if(!c.keys.includes(k))edges.push({from,k});
     }
@@ -2205,19 +2266,22 @@ function crisisSpread(s){
 }
 // Removing an origin can redirect the wave through another junction.
 // Count only a net reduction in the responder's exposed lines.
-function crisisProtection(s){
+function crisisProtection(s,method=0){
   const before=crisisForecast(s),saved=[];
-  for(const {from,k} of before){
-    const id=s.owner[k],after=crisisForecast(s,from);
-    const exposed=edges=>edges.filter(edge=>s.owner[edge.k]===id).length;
-    if(exposed(after)<exposed(before)&&!after.some(edge=>edge.k===k)){
-      saved.push({from,k,id,points:s.turn===s.crisis.start?56:72});
+  if(!before.length)return saved;
+  for(const from of crisisGaps(s.crisis)){
+    const after=crisisForecast(s,from,method);
+    for(const {k} of before){
+      const id=s.owner[k],exposed=edges=>edges.filter(edge=>s.owner[edge.k]===id).length;
+      if(exposed(after)<exposed(before)&&!after.some(edge=>edge.k===k)){
+        saved.push({from,k,id,points:s.turn===s.crisis.start?56:72});
+      }
     }
   }
   return saved;
 }
 function disruptedBranches(s){
-  return s.crisis&&s.turn>s.crisis.start?crisisGaps(s.crisis):[];
+  return s.crisis&&s.crisis.kind!=='finds'&&s.turn>s.crisis.start?crisisGaps(s.crisis):[];
 }
 function crisisMembers(c){
   return c.team.map(t=>t.id);
@@ -2230,15 +2294,23 @@ function crisisPeace(s,k,id){
 }
 function crisisImpact(s,base){
   const c=s.crisis;
-  const gaps=disruptedBranches(s);
+  const gaps=c&&s.turn>c.start?crisisGaps(c):[],type=c&&crisisTypes[c.kind];
+  const blocked=disruptedBranches(s);
   const mine=gaps.filter(k=>s.owner[k]===s.player);
-  const paused=gaps.length?tickets.filter(t=>gaps.some(k=>t.keys.includes(k))&&
+  const paused=blocked.length?tickets.filter(t=>blocked.some(k=>t.keys.includes(k))&&
     t.keys.some(k=>s.owner[k]===s.player)&&!missing(s,t).length).map(t=>t.title):[];
-  return {gaps,paused,mine,cash:c?.kind==='cuts'?Math.min(base??incomeBase(s),mine.length*crisisTypes.cuts.cost):0,
-    ap:mine.length&&c.kind==='smoke'?1:0,
-    idle:[...new Set(gaps.map(k=>s.owner[k]).filter(id=>id!==s.player))]};
+  const complaints=[];
+  if(c?.kind==='finds'&&!c.joint&&gaps.length){
+    const owners=new Set(c.keys.map(k=>s.owner[k]));
+    for(const id of new Set(gaps.map(k=>s.owner[k]))){
+      for(const from of owners)if(id!==from)complaints.push({from,id});
+    }
+  }
+  return {gaps,paused,mine,complaints,cash:type?.loss?Math.min(base??incomeBase(s),mine.length*type.loss):0,
+    ap:mine.length&&type?.apLoss?type.apLoss:0,
+    idle:[...new Set(blocked.map(k=>s.owner[k]).filter(id=>id!==s.player))]};
 }
-function crisisInterest(s,from,id,k,protection=crisisProtection(s)){
+function crisisInterest(s,from,id,k,method=0,protection=crisisProtection(s,method)){
   const c=s.crisis;
   const branch=k??crisisPriority(s,crisisGaps(c),id,protection);
   const defense=protection.find(t=>t.id===id&&t.from===branch);
@@ -2248,26 +2320,37 @@ function crisisInterest(s,from,id,k,protection=crisisProtection(s)){
   const trust=attitude(s,id,from),memory=aidMemory(s,id,from).total;
   const hostile=crisisMembers(c).some(other=>opponents(s,id,other));
   // Companies can agree to local relief even across coalition lines.
-  const reserve=c.reserve[id],base=trust+memory+local+deal+reserve-(hostile?14:0);
+  const reserve=c.reserve[id];
+  // A cash-rich dispatcher can provide equipment. Others prefer staff work.
+  const fit=crisisTypes[c.kind].methods?((reserve>=8)===(method===0)?8:-8):0;
+  const joint=crisisCombo(c,branch,method)?10:0;
+  const base=trust+memory+local+deal+reserve+fit+joint-(hostile?14:0);
   const score=base+(defense?.points||0);
-  return {id,k:branch,trust,memory,local,deal,reserve,hostile,base,defense:defense||null,score,yes:score>=8};
+  return {id,k:branch,method,fit,joint,trust,memory,local,deal,reserve,hostile,base,defense:defense||null,score,yes:score>=8};
 }
-function crisisPartners(s,from,k){
+function crisisPartners(s,from,k,method){
   const c=s.crisis;
   if(!c||!crisisMembers(c).includes(from)||!crisisGaps(c).length)return [];
-  const protection=crisisProtection(s);
+  const roles=method==null?(crisisTypes[c.kind].methods?[0,1]:[0]):[method];
+  const plans=roles.map(m=>({m,protection:crisisProtection(s,m)}));
   return houses.filter(({id})=>!crisisMembers(c).includes(id)&&!c.calls.some(r=>r.id===id)&&
-    holdingsOf(s,id).length).map(({id})=>crisisInterest(s,from,id,k,protection)).sort((a,b)=>b.score-a.score);
+    holdingsOf(s,id).length).map(({id})=>{
+      const replies=plans.map(({m,protection})=>crisisInterest(s,from,id,k,m,protection));
+      // Ask for a complementary role whenever the operator would agree.
+      return replies.sort((a,b)=>Number(b.yes)-Number(a.yes)||Number(!!b.defense)-Number(!!a.defense)||
+        b.joint-a.joint||b.score-a.score)[0];
+    }).sort((a,b)=>b.score-a.score);
 }
 function crisisReply(s,from,reply,k){
   const c=s.crisis,{id,yes}=reply;
-  if(yes)c.team.push({id,k});
+  if(yes)crisisAssign(s,id,k,reply.method);
   const before=attitude(s,from,id);
   influence(s,from,id,yes?6:-4,(yes?'Помощь при кризисе':'Отказ при кризисе')+' · '+branches[k].name);
   rememberAid(s,from,id,yes?'relief':'noRelief',k);
   c.calls.push({...reply,from,k,turn:s.turn,before,after:attitude(s,from,id)});
   record(s,'Штаб · «'+houses[from].short+'» → «'+houses[id].short+'» · '+
-    (yes?'договорились':'отказ')+' · '+branches[k].name+'.'+
+    (yes?'договорились':'отказ')+' · '+branches[k].name+
+    (crisisTypes[c.kind].methods?' · '+crisisMethod(c,reply.method).resource:'')+'.'+
     (reply.defense?' Под угрозой у «'+houses[id].short+'» была ветка «'+branches[reply.defense.k].name+'».':''));
   reviewProposal(s);
 }
@@ -2286,31 +2369,34 @@ function crisisTalks(s){
     const options=crisisPartners(s,from).filter(r=>r.id!==s.player);
     // Ask a threatened operator first when it will actually help, even if
     // the two dispatchers would ordinarily avoid each other.
-    const priority=r=>r.local+r.deal+r.reserve+negotiationScore(s,from,r.id)-(r.hostile?14:0);
+    const priority=r=>r.local+r.deal+r.reserve+r.fit+r.joint+negotiationScore(s,from,r.id)-(r.hostile?14:0);
     const willing=r=>Number(!!r.defense&&r.yes);
-    const reply=options.sort((a,b)=>willing(b)-willing(a)||priority(b)-priority(a))[0];
+    const reply=options.sort((a,b)=>willing(b)-willing(a)||Number(b.yes&&!!b.joint)-Number(a.yes&&!!a.joint)||
+      priority(b)-priority(a))[0];
     if(!reply)return;
     c.attempts++;
     crisisReply(s,from,reply,reply.k);
     if(reply.yes)return;
   }
 }
-function crisisJoinReason(s){
+function crisisJoinReason(s,method=0){
   const c=s.crisis;
   if(!c||s.end||s.event!==null||!crisisGaps(c).length||crisisMembers(c).includes(s.player)||
      c.calls.some(t=>t.id===s.player))return 'Участие недоступно';
-  const {cost}=crisisTypes[c.kind];
+  const action=crisisMethod(c,method);
+  if(!action)return 'Способ помощи недоступен';
+  const {cost}=action;
   return cost?s.cash<cost?'Не хватает денег':'':!s.ap?'Действия закончились':'';
 }
-function joinCrisis(s,k){
+function joinCrisis(s,k,method=0){
   const c=s.crisis;
-  if(crisisJoinReason(s)||!crisisGaps(c).includes(k))return false;
-  const {cost}=crisisTypes[c.kind];
+  if(crisisJoinReason(s,method)||!crisisGaps(c).includes(k))return false;
+  const {cost,resource}=crisisMethod(c,method);
   if(cost)s.cash-=cost;else s.ap--;
   if(c.lead===s.player){
-    c.team.push({id:s.player,k});
-    record(s,'Вы создали штаб · '+branches[k].name+'.');
-  }else crisisReply(s,c.lead,{id:s.player,yes:true},k);
+    crisisAssign(s,s.player,k,method);
+    record(s,'Вы создали штаб · '+branches[k].name+' · '+resource+'.');
+  }else crisisReply(s,c.lead,{id:s.player,yes:true,method},k);
   c.invited=false;
   return true;
 }
@@ -2318,16 +2404,24 @@ function declineCrisis(s){
   const c=s.crisis;
   if(!c?.invited||s.event!==null||s.end)return false;
   c.invited=false;
-  crisisReply(s,c.lead,{id:s.player,yes:false},crisisPriority(s,crisisGaps(c),s.player));
+  const method=crisisSuggested(c);
+  crisisReply(s,c.lead,{id:s.player,yes:false,method},crisisPriority(s,crisisGaps(c),s.player,crisisProtection(s,method)));
   crisisTalks(s);
   return true;
 }
-function inviteCrisis(s,id,k){
-  if(s.end||s.event!==null||!s.crisis||!crisisGaps(s.crisis).includes(k))return false;
-  const reply=crisisPartners(s,s.player,k).find(t=>t.id===id);
+function inviteCrisis(s,id,k,method){
+  if(s.end||s.event!==null||!s.crisis||!crisisGaps(s.crisis).includes(k)||
+    (method!=null&&!crisisMethod(s.crisis,method)))return false;
+  const reply=crisisPartners(s,s.player,k,method).find(t=>t.id===id);
   if(!reply||reply.id===s.player)return false;
   crisisReply(s,s.player,reply,k);
   return true;
+}
+function crisisLead(s,id){
+  const c=s.crisis;
+  const method=crisisTypes[c.kind].methods&&c.reserve[id]<8?1:0;
+  c.lead=id;
+  crisisAssign(s,id,crisisPriority(s,c.keys,id),method);
 }
 function startCrisis(s,kind,keys,lead){
   s.lastCrisis=s.turn;s.lastCrisisKind=kind;
@@ -2336,8 +2430,8 @@ function startCrisis(s,kind,keys,lead){
   const c=s.crisis={start:s.turn,kind,keys:[...keys],lead,reserve,team:[],calls:[],attempts:0,invited:false};
   record(s,crisisTypes[kind].title+' · под угрозой '+keys.length+' ветки. На подготовку один ход.');
   if(lead!==s.player){
-    c.team.push({id:lead,k:crisisPriority(s,keys,lead)});
-    c.invited=crisisProtection(s).some(t=>t.id===s.player)||
+    crisisLead(s,lead);
+    c.invited=crisisProtection(s,crisisSuggested(c)).some(t=>t.id===s.player)||
       (!opponents(s,lead,s.player)&&negotiationScore(s,lead,s.player)>=-15);
     crisisTalks(s);
   }
@@ -2348,7 +2442,6 @@ function issueCrisis(s){
   const draw={seed:s.seed^Math.imul(0x6d2b79f5,s.turn)};
   if(random(draw)>=.4&&(s.lastCrisis||s.turn!==5))return;
   const month=(s.turn-1)%12+1;
-  const kind=month>=5&&month<=9&&s.lastCrisisKind!=='smoke'?'smoke':'cuts';
   // Bias towards a contested junction in a real connected component.
   const local=random(draw)<.7;
   const pool=networks.filter(n=>n.length>=4).flat().filter(k=>(s.owner[k]===s.player)===local);
@@ -2363,6 +2456,9 @@ function issueCrisis(s){
   const ids=[...new Set(keys.map(k=>s.owner[k]))];
   const rival=ids.find(id=>id!==s.player);
   const lead=rival!=null&&random(draw)<.65?rival:s.owner[keys[0]];
+  const poolKinds=Object.keys(crisisTypes).filter(k=>k!==s.lastCrisisKind&&
+    (k!=='smoke'||(month>=5&&month<=9)));
+  const kind=pick(draw,poolKinds);
   startCrisis(s,kind,keys,lead);
 }
 function settleCrisis(s){
@@ -2372,13 +2468,15 @@ function settleCrisis(s){
   const early=phase<2&&!crisisGaps(c).length&&new Set(crisisMembers(c)).size>=2;
   const spread=crisisSpread(s);
   s.lastMonth.crisis={...structuredClone(c),...impact,phase,early,spread};
+  for(const {from,id} of impact.complaints)influence(s,from,id,-4,'Бюро находок · необработанные заявки');
+  if(impact.complaints.length)reviewProposal(s);
   if(early){
     record(s,crisisTypes[c.kind].title+' · '+(phase?'кризис завершён на месяц раньше.':'перебои предотвращены.')+
       ' Все ветки получили помощь.');
     s.crisis=null;
     return;
   }
-  if(s.turn>c.start)record(s,crisisTypes[c.kind].title+' · сохранено направлений '+c.team.length+' из '+c.keys.length+
+  if(s.turn>c.start)record(s,crisisTypes[c.kind].title+' · сохранено направлений '+crisisCovered(c)+' из '+c.keys.length+
     (impact.cash?' · −'+impact.cash+' млн ₽':'')+(impact.ap?' · −1 действие':'')+'.');
 }
 function advanceCrisis(s){
@@ -2402,7 +2500,7 @@ function advanceCrisis(s){
     // No response during the warning. Another affected operator may step up.
     const lead=c.keys.map(k=>s.owner[k]).find(id=>id!==s.player);
     if(lead==null)return;
-    c.lead=lead;c.team.push({id:lead,k:crisisPriority(s,c.keys,lead)});
+    crisisLead(s,lead);
   }
   c.invited=false;
   crisisTalks(s);
@@ -3919,12 +4017,13 @@ function crisisChip(){
   if(b.hidden)return;
   const gaps=crisisGaps(c);
   b.classList.toggle('ready',!gaps.length);
-  b.innerHTML=icon(gaps.length?'alert':'shield')+(c.invited?'Зовут в штаб':crisisTypes[c.kind].short)+' · '+c.team.length+'/'+c.keys.length;
+  b.innerHTML=icon(gaps.length?'alert':'shield')+(c.invited?'Зовут в штаб':crisisTypes[c.kind].short)+' · '+crisisCovered(c)+'/'+c.keys.length;
 }
 function crisisOutlook(c,stage,risk){
   if(!crisisGaps(c).length)return stage===0?'После торгов перебои будут предотвращены.':
     stage===1?'После торгов кризис закончится на месяц раньше.':'Все ветки получили помощь.';
   if(!stage)return 'Распределите помощь до конца хода, чтобы предотвратить перебои.';
+  if(c.kind==='mcd'&&c.joint&&stage===1)return 'Очереди на соседние ветки не перейдут. Помогите оставшимся участкам.';
   if(stage===1)return risk.length?'В следующем месяце под угрозой '+(risk.length===1?'ещё одна ветка.':'ещё две ветки.'):
     'Соседних веток вне зоны риска нет.';
   return c.added?.length?'Кризис затронул новые ветки. Это последний месяц.':'Последний месяц кризиса.';
@@ -3933,6 +4032,10 @@ function crisisStatus(c){
   const costs=[c.cash?'−'+c.cash+' млн ₽':'',c.ap?'−1 действие в следующем месяце':'',
     c.paused.length?'Приостановлен единый билет · '+c.paused.map(esc).join(', '):'',
     c.idle.length?'Пропуск торгов · '+c.idle.map(id=>houses[id].short).join(', '):''];
+  for(const id of new Set(c.complaints?.map(r=>r.id))){
+    const from=c.complaints.filter(r=>r.id===id).map(r=>houses[r.from].short);
+    costs.push(from.join(', ')+' → '+houses[id].short+' · отношение −4');
+  }
   return costs.filter(Boolean).join('. ')||'Потерь для вашей ППК нет.';
 }
 function crisisNotice(locked=false){
@@ -3942,7 +4045,7 @@ function crisisNotice(locked=false){
   const status=crisisOutlook(c,phase,crisisSpread(s))+(phase&&crisisGaps(c).length?' '+crisisStatus(crisisImpact(s)):'');
   const place=esc(branches[c.keys[0]].name);
   const invite=c.invited?'«'+houses[c.lead].short+'» зовёт в штаб. ':!c.team.length?'Вы можете создать штаб. ':'';
-  const body=`<span><b>${type.title} · помощь ${c.team.length}/${c.keys.length}</b>${month(s.turn)} · ${place} и ещё ${c.keys.length-1} ${c.keys.length===6?'веток':'ветки'}. ${invite}${status}</span>`;
+  const body=`<span><b>${type.title} · помощь ${crisisCovered(c)}/${c.keys.length}</b>${month(s.turn)} · ${place} и ещё ${c.keys.length-1} ${c.keys.length===6?'веток':'ветки'}. ${invite}${c.joint?type.joint+' действует. ':''}${status}</span>`;
   return locked?`<div class="crisisNotice">${body}</div>`:
     `<button class="crisisNotice" data-do="crisis">${icon('alert')}${body}${icon('chev')}</button>`;
 }
@@ -3953,10 +4056,39 @@ function crisisDefenseText(r,past=false){
   const why=decisive?(past?'Помогли ради своей ветки':'Согласятся ради своей ветки'):'Под угрозой своя ветка';
   return `<span class="crDefense">${why} «${name}» · +${r.defense.points}</span>`;
 }
+function crisisMethodText(c,order){
+  return order&&crisisTypes[c.kind].methods?' · '+crisisMethod(c,order.method).resource:'';
+}
+function crisisJointText(c,combo){
+  const type=crisisTypes[c.kind];
+  if(c.kind==='sochi')return combo.extra?'Дополнительная ветка · '+esc(branches[combo.extra].name):'Все ветки охвачены.';
+  if(c.kind==='mcd')return 'Очереди не перекинутся на соседние ветки.';
+  return 'Владельцы не потеряют репутацию из-за открытых заявок.';
+}
+function crisisMethods(c,target,method,joined,participate){
+  const type=crisisTypes[c.kind];
+  if(!type.methods)return '';
+  const combo=target&&crisisCombo(c,target,method);
+  const benefit=c.joint?'✓ '+type.joint+' · '+crisisJointText(c,c.joint):
+    combo?'При согласии · '+crisisJointText(c,combo):type.benefit;
+  const choose=target&&(joined||participate);
+  return `<div class="crMethods">
+    ${choose?`<strong>${joined?'О чём попросить':'Чем помочь'} · ${esc(branches[target].name)}</strong>
+      <div>${type.methods.map(({resource,cost},m)=>`<button data-cr-method="${m}" aria-pressed="${m===method}">
+        ${resource}<span>${joined?(crisisCombo(c,target,m)?'Совместно':'Силами ППК'):cost?cost+' млн ₽':'1 действие'}</span></button>`).join('')}</div>`:''}
+    <p class="${c.joint?'crSuccess':''}">${!c.joint&&!combo?'<b>Совместите оба способа.</b> ':''}${benefit}</p>
+  </div>`;
+}
+function crisisAssignment(c,k){
+  if(c.kind!=='finds')return '';
+  const b=branches[k],[n,,,stops]=RF.trips[b.sample];
+  const stop=stops.find(([id])=>b.points.includes(id));
+  return `<span class="crItem">${crisisItems[c.keys.indexOf(k)]}${stop?' · № '+esc(n)+' · '+esc(stationName(stop[0]))+' '+time(stop[2]??stop[1])+' мск':''}</span>`;
+}
 function crisisRecord(c){
   return c.calls.map(r=>`<div class="crReply"><b>${houses[r.from].short} → ${houses[r.id].short}</b>
     <span class="${r.yes?'':'crNo'}">${r.yes?'Согласие':'Отказ'} · ${scoreText(r.before)} → ${scoreText(r.after)}</span>
-    <div>${esc(branches[r.k].name)}${r.score!=null?' · оценка '+scoreText(r.score)+' из нужных 8':''}</div>
+    <div>${esc(branches[r.k].name)}${crisisMethodText(c,r)}${r.score!=null?' · оценка '+scoreText(r.score)+' из нужных 8':''}</div>
     ${crisisDefenseText(r,true)}</div>`).join('');
 }
 function crisisReport(c){
@@ -3965,30 +4097,36 @@ function crisisReport(c){
   const result=c.early?(c.phase?'Кризис завершён досрочно':'Перебои предотвращены'):
     spread.length?'Кризис распространился':c.phase===2?'Итоги кризиса':c.phase?'Первый месяц':'Подготовка';
   return `<details class="crHistory ${c.early?'crSuccess':spread.length?'crSpread':''}" ${c.phase===2||c.early||spread.length?'open':''}>
-    <summary>${result} · ${spread.length?'+'+spread.length+(spread.length===1?' ветка':' ветки'):c.team.length+'/'+c.keys.length}</summary>
+    <summary>${result} · ${spread.length?'+'+spread.length+(spread.length===1?' ветка':' ветки'):crisisCovered(c)+'/'+c.keys.length}</summary>
     <div class="hint">${crisisTypes[c.kind].title}${c.early?' · Штаб снял ограничения. Местное перемирие завершено.':''}</div>
+    ${c.joint?`<div class="crJoint">✓ ${crisisTypes[c.kind].joint} · ${crisisJointText(c,c.joint)}</div>`:''}
     ${spread.map(({from,k})=>`<div class="crPath">${esc(branches[from].name)}<b>→ ${esc(branches[k].name)}</b></div>`).join('')}
     ${spread.length?'<div class="hint">Потери на новых участках начнутся в следующем месяце, если туда не придёт помощь.</div>':''}
     ${c.phase?`<p>${crisisStatus(c)}</p>`:''}
     ${c.keys.map(k=>{
       const crew=c.team.find(t=>t.k===k);
-      return `<div class="crReply">${esc(branches[k].name)} · <b>${crew?houses[crew.id].short:'без помощи'}</b></div>`;
+      return `<div class="crReply">${esc(branches[k].name)} · <b>${crew?houses[crew.id].short+crisisMethodText(c,crew):c.joint?.extra===k?'Челночный рейс':'без помощи'}</b>${crisisAssignment(c,k)}</div>`;
     }).join('')}
     ${crisisRecord(c)}</details>`;
 }
-function crisisPanel(k=null){
+function crisisPanel(k=null,choice=null){
   const c=s.crisis;
   if(!c||s.end||s.event!==null)return;
   const type=crisisTypes[c.kind],stage=s.turn-c.start,gaps=crisisGaps(c);
   const joined=crisisMembers(c).includes(s.player);
   const refused=c.calls.some(t=>t.id===s.player&&!t.yes);
-  const reason=crisisJoinReason(s);
+  let method=choice??crisisSuggested(c);
+  if(choice==null&&type.methods&&!joined&&crisisJoinReason(s,method)&&!crisisJoinReason(s,1-method))method=1-method;
+  const action=crisisMethod(c,method),reason=crisisJoinReason(s,method);
   const tag=id=>id===s.player?'Вы':houses[id].short;
-  const risk=crisisForecast(s),protection=crisisProtection(s);
+  const risk=crisisForecast(s),protection=crisisProtection(s,method);
   const target=gaps.includes(k)?k:crisisPriority(s,gaps,s.player,protection);
-  const candidates=crisisPartners(s,s.player,target);
+  const candidates=crisisPartners(s,s.player,target,method);
   const phase=stage?'Кризис · месяц '+stage+' из 2':'Предупреждение · один ход';
-  const intro=c.invited?'«'+tag(c.lead)+'» зовёт вас в штаб. Выберите ветку для помощи.':
+  const request=type.methods&&c.invited?crisisSuggested(c):null;
+  const requestedKey=request===null?null:crisisPriority(s,gaps,s.player,crisisProtection(s,request));
+  const intro=c.invited?'«'+tag(c.lead)+'» зовёт вас в штаб. '+(requestedKey?
+    'Просьба · '+crisisMethod(c,request).resource.toLowerCase()+' на ветке «'+esc(branches[requestedKey].name)+'». Можно выбрать другую задачу.':'Выберите ветку для помощи.'):
     joined?'Вы в штабе. '+(gaps.length?'Выберите ветку и пригласите партнёра.':'Все ветки получили помощь.'):
     refused?'Вы отклонили приглашение. Штаб продолжит переговоры.':
     !c.team.length?'Создайте штаб. Выберите ветку, которую возьмёте на себя.':
@@ -3996,13 +4134,14 @@ function crisisPanel(k=null){
   const participate=!joined&&!refused&&gaps.length;
   const branchesHTML=c.keys.map(key=>{
     const member=c.team.find(t=>t.k===key),owner=s.owner[key];
-    const label=member?'✓ '+tag(member.id):key===target?'Выбрано':'Выбрать';
+    const shuttle=c.joint?.extra===key;
+    const label=shuttle?'✓ Челночный рейс':member?'✓ '+tag(member.id)+crisisMethodText(c,member):key===target?'Выбрано':'Выбрать';
     const next=risk.find(t=>t.from===key),added=c.added?.find(t=>t.k===key);
-    const saved=protection.find(t=>t.from===key);
+    const saved=protection.find(t=>t.from===key&&t.k===next?.k);
     return `<div class="crSection"><div class="crLine">
       <button class="crMap" data-go="${key}" title="Показать на карте">
-        <span>${added?'<strong class="crNo">Новая · </strong>':''}${swatch(houses[owner])}${tag(owner)} · на карте ↗</span><b>${esc(branches[key].name)}</b></button>
-      ${member?`<b class="crTeam">${label}</b>`:refused?'<b class="crNo">Нет помощи</b>':
+        <span>${added?'<strong class="crNo">Новая · </strong>':''}${swatch(houses[owner])}${tag(owner)} · на карте ↗</span><b>${esc(branches[key].name)}</b>${crisisAssignment(c,key)}</button>
+      ${member||shuttle?`<b class="crTeam">${label}</b>`:refused?'<b class="crNo">Нет помощи</b>':
         `<button class="crPick" data-cr-key="${key}" aria-pressed="${key===target}">${label}</button>`}
     </div>
     ${next?`<button class="crTarget" data-go="${next.k}"><span>Под угрозой → <b>${esc(branches[next.k].name)}</b> · ${tag(s.owner[next.k])}
@@ -4012,34 +4151,36 @@ function crisisPanel(k=null){
   const archive=archiveById.get(type.archive);
   dialog(type.title,`<section class="crPanel">
     <div class="crHead">
-      <div><b>${phase}</b><b>${c.team.length} из ${c.keys.length}</b></div>
+      <div><b>${phase}</b><b>${crisisCovered(c)} из ${c.keys.length}</b></div>
       <div class="crSteps">${[0,1,2].map(i=>`<span class="${i===stage?'current':''}">${month(c.start+i)}</span>`).join('')}</div>
       <div>${intro}</div>
       <div class="crOutlook">${crisisOutlook(c,stage,risk)}</div>
     </div>
-    <p>${c.kind==='smoke'?'Из-за дыма нужны дополнительные осмотры путей.':'Регион урезал оплату пригородных рейсов.'}
+    <p>${type.story}
       ${type.effect} ${stage?'<b>Сейчас · '+crisisStatus(crisisImpact(s))+'</b>':'В этом месяце потерь нет.'}</p>
     ${risk.length?`<div class="hint">${stage?'Жёлтый пунктир и треугольники показывают прогноз.':'В жёлтых строках — предварительный прогноз на случай, если помощь не придёт.'} Выберите ветку над жёлтой строкой. Её соседям может быть выгодно помочь.</div>`:''}
     <div class="crRows">${branchesHTML}</div>
+    ${crisisMethods(c,target,method,joined,participate)}
     <div class="hint">Слева владелец, справа участник, который помогает до конца кризиса. На всех затронутых ветках между участниками действует перемирие.</div>
-    ${participate?`<button id="crJoin" class="primary" ${reason?'disabled':''}>${!c.team.length?'Создать штаб':type.resource} · ${type.unit}</button>
+    ${participate?`<button id="crJoin" class="primary" ${reason?'disabled':''}>${!c.team.length?'Создать штаб':action.resource} · ${action.unit||(action.cost?action.cost+' млн ₽':'1 действие')}</button>
       ${reason?'<p class="broken">'+reason+'</p>':''}
       ${c.invited?`<button class="secondary" id="crRefuse">Отказаться · отношение −4</button>
         <p class="hint">Согласие улучшит отношение просителя на 6. Можно не отвечать до конца хода без штрафа.</p>`:''}`:''}
-    ${joined&&target?`<div class="crPartners"><b>Кого попросить</b> · ${esc(branches[target].name)}
+    ${joined&&target?`<div class="crPartners"><b>Кого попросить</b> · ${esc(branches[target].name)}${type.methods?' · '+action.resource:''}
       <p class="hint">Для согласия нужно от +8. Просьба бесплатна. Повторный запрос исключён. После ответа ваше отношение к партнёру изменится на +6 за помощь или −4 за отказ.</p>
       ${candidates.map(r=>`<button class="crOption" data-cr-invite="${r.id}">
         <span><b>${swatch(houses[r.id])}${tag(r.id)} · ${scoreText(r.score)}</b>
         ${crisisDefenseText(r)}
-        <span>Отношение ${scoreText(r.trust)} · память ${scoreText(r.memory)} · интерес ${scoreText(r.local)} · договор ${scoreText(r.deal)} · резерв ${scoreText(r.reserve)}${r.hostile?' · конфликт −14':''}</span></span>
+        <span>Отношение ${scoreText(r.trust)} · память ${scoreText(r.memory)} · интерес ${scoreText(r.local)} · договор ${scoreText(r.deal)} · резерв ${scoreText(r.reserve)}${r.fit?' · вид помощи '+scoreText(r.fit):''}${r.joint?' · совместно +10':''}${r.hostile?' · конфликт −14':''}</span></span>
         <b class="${r.yes?'':'crNo'}">${r.yes?'Позвать':'Позвать<br>Откажет'}</b></button>`).join('')||'<p>Свободных партнёров нет.</p>'}
     </div>`:''}
     ${c.calls.length?`<details class="crHistory" open><summary>Переговоры · ${c.calls.length}</summary>${crisisRecord(c)}</details>`:''}
     <details class="crHistory"><summary>Последствия и историческая справка</summary>
       <p>Диспетчер сравнивает прогноз с помощью и без неё. Если помощь уменьшает число его веток под угрозой, готовность растёт на 56 при предупреждении и на 72 в первый месяц перебоев. Ради своих пассажиров ППК может помочь даже противнику.</p>
-      <p>На каждую ветку нужен один участник. Каждая ППК отвечает за одну ветку до конца кризиса. Помощь сохраняется при смене владельца. Потери рассчитываются после торгов.</p>
+      <p>Каждая ППК отвечает за одну ветку до конца кризиса. Помощь сохраняется при смене владельца. Потери рассчитываются после торгов.</p>
+      ${type.methods?`<p>${type.methods[0].resource} или ${type.methods[1].resource.toLowerCase()}? При резерве от 8 ППК предпочитает первый вариант, при меньшем — второй. Подходящий способ даёт +8, другой −8. За дополнение работы партнёра ещё +10. ${type.benefit}</p>`:''}
       <p>После первого месяца перебои могут затронуть ещё две соседние ветки, по одной от каждого участка без помощи. Первыми под угрозой оказываются направления с наибольшим числом рейсов. Если договориться обо всех ветках заранее, кризис закончится раньше.</p>
-      <p>Единый билет через ветку без помощи не приносит дохода. Конкурент с такой веткой пропускает следующие торги. Владение не меняется автоматически. Помогать могут даже стороны конфликта, но их готовность ниже на 14.</p>
+      <p>${c.kind==='finds'?'Поиски не останавливают рейсы. Единые билеты действуют, торги идут как обычно. Предметы взяты из архива, заявки вымышлены. Примеры поездов и время взяты из расписания tutu.ru.':'Единый билет через ветку без помощи не приносит дохода. Конкурент с такой веткой пропускает следующие торги.'} Владение не меняется автоматически. Помогать могут даже стороны конфликта, но их готовность ниже на 14.</p>
       <p>Это игровой кризис. Исторический пример относится к другому времени и месту.</p>${pressText(archive)}
     </details>
     <button class="secondary" data-do="close">К карте</button></section>`);
@@ -4047,15 +4188,22 @@ function crisisPanel(k=null){
   function refresh(next){
     render();crisisPanel(next);
   }
-  pane.querySelectorAll('[data-cr-key]').forEach(b=>b.onclick=()=>crisisPanel(b.dataset.crKey));
+  function select(key,role,selector){
+    const top=modal.scrollTop;
+    crisisPanel(key,role);
+    modal.scrollTop=top;
+    modal.querySelector(selector)?.focus({preventScroll:true});
+  }
+  pane.querySelectorAll('[data-cr-key]').forEach(b=>b.onclick=()=>select(b.dataset.crKey,method,'[data-cr-key][aria-pressed=true]'));
+  pane.querySelectorAll('[data-cr-method]').forEach(b=>b.onclick=()=>select(target,+b.dataset.crMethod,'[data-cr-method][aria-pressed=true]'));
   pane.querySelectorAll('[data-cr-invite]').forEach(b=>b.onclick=()=>{
     const id=+b.dataset.crInvite;
-    if(inviteCrisis(s,id,target)){
+    if(inviteCrisis(s,id,target,method)){
       refresh();
       modal.querySelector('.crHistory')?.scrollIntoView({block:'nearest'});
     }
   });
-  if($('crJoin'))$('crJoin').onclick=()=>{if(joinCrisis(s,target))refresh()};
+  if($('crJoin'))$('crJoin').onclick=()=>{if(joinCrisis(s,target,method))refresh()};
   if($('crRefuse'))$('crRefuse').onclick=()=>{if(declineCrisis(s))refresh()};
 }
 
@@ -4454,7 +4602,7 @@ function makeAtlas(canvas,mini,select){
         g.setLineDash([4/zoom,4/zoom]);stroke(lines[k],'#ffd25d',5);g.setLineDash([]);
       }
       for(const key of S.crisis.keys){
-        const ok=S.crisis.team.some(t=>t.k===key);
+        const ok=crisisHelped(S.crisis,key);
         stroke(lines[key],'#fff4cf',10);
         g.setLineDash([8/zoom,4/zoom]);stroke(lines[key],ok?'#087359':'#c33b16',7);g.setLineDash([]);
       }
@@ -6002,7 +6150,7 @@ function newGame(){
 function help(){
   dialog('Как играть',`
     <p><b>${houses[s.player].name}.</b> ${s.free?'Цель — объединить все доступные ветки ('+target(s)+').':'Для победы нужно '+target(s)+' веток за '+modes[s.mode].months+' ходов. На старте у вас '+s.start+'.'}</p>
-    ${s.mode===1?'<h3>Кризисный штаб</h3><p>До перебоев есть один ход. Возьмите одну из четырёх веток и позовите партнёров на остальные. Если все ветки получат помощь до конца подготовки, перебоев удастся избежать. Если справитесь за первый месяц, кризис закончится на месяц раньше.</p><p>После первого месяца с веток без помощи кризис может перейти на одну или две соседние. В первую очередь страдают направления с большим числом рейсов. Жёлтый пунктир показывает прогноз, красный — ветки без помощи, зелёный — участки с помощью.</p><p>Попросите о помощи владельца ветки под угрозой. Если он сможет защитить свои пути, то может согласиться даже при вражде. Решение зависит от того, на какой участок вы зовёте партнёра.</p><p>Без помощи при сокращении заказа вы теряете 2 млн ₽ дохода за ветку каждый месяц. При задымлении потеряете одно действие в следующем месяце, сколько бы ваших веток ни пострадало. У соперника под угрозой следующий тендер. Единый билет через пострадавшую ветку временно не действует.</p>':''}
+    ${s.mode===1?'<h3>Кризисный штаб</h3><p>В «После финала», «Приложите карту» и «Бюро находок» можно договориться о двух разных видах помощи. Если ППК разделят работу, зрителей вывезет дополнительный челнок, очереди перестанут распространяться или удастся избежать взаимных претензий из-за забытых вещей. Перед приглашением выберите ветку и задачу. Ответ ППК зависит от обоих решений.</p><p>До перебоев есть один ход. Возьмите одну из четырёх веток и позовите партнёров на остальные. Если все ветки получат помощь до конца подготовки, перебоев удастся избежать. Если справитесь за первый месяц, кризис закончится на месяц раньше.</p><p>После первого месяца с веток без помощи кризис может перейти на одну или две соседние. В первую очередь страдают направления с большим числом рейсов. Жёлтый пунктир показывает прогноз, красный — ветки без помощи, зелёный — участки с помощью.</p><p>Попросите о помощи владельца ветки под угрозой. Если он сможет защитить свои пути, то может согласиться даже при вражде. Решение зависит от того, на какой участок вы зовёте партнёра.</p><p>Без помощи при сокращении заказа вы теряете 2 млн ₽ дохода за ветку каждый месяц. При задымлении потеряете одно действие в следующем месяце, сколько бы ваших веток ни пострадало. В «Бюро находок» открытые заявки обходятся в миллион за свою ветку и портят отношения с соседями. Во всех остальных кризисах соперник с веткой без помощи пропустит следующие торги, а единый билет через неё временно не действует.</p>':''}
     <h3>Последняя пересадка</h3>
     <p><b>Сначала договориться, потом задержать.</b> ППК проверяет следующую пересадку заранее. Если пассажиры не успеют, диспетчер узнаёт, готова ли следующая компания ждать. Отказ в конце цепочки может остановить её уже на первой станции. За свой поезд вы решаете сами. Оба варианта можно попробовать в меню «Цепочка задержек · тренировка».</p>
     <p>Когда поезд задерживают, он прибывает на следующие станции с той же задержкой. Каждая пересадка поглощает часть опоздания. Если запаса не хватило, диспетчер просит следующую ППК подождать только недостающие минуты. Учитываются пешие переходы и пять минут на посадку. В цепочке могут участвовать и обычные рейсы. Если очередь дошла до вашего поезда, вы решаете, ждать ли пассажиров.</p>
